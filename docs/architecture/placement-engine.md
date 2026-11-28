@@ -55,7 +55,7 @@ node id, so the same inputs always give the same node regardless of input order.
 | `NEXORA_SCHEDULER_OVERLOAD_THRESHOLD_PERCENT` | `95` |
 | `NEXORA_SCHEDULER_WEIGHT_CPU`, `_RAM`, `_GPU`, `_HEALTH`, `_FAILURES` | `0.30`, `0.30`, `0.25`, `0.10`, `0.05` |
 | `NEXORA_SCHEDULER_GPU_IDLE_PENALTY` | `60` |
-| `NEXORA_SCHEDULER_REQUIRE_CONTAINER_RUNTIME` | `false` |
+| `NEXORA_SCHEDULER_REQUIRE_CONTAINER_RUNTIME` | `true` (DM-0044; set `false` only for nodes that run the development local engine) |
 | `NEXORA_SCHEDULER_INTERVAL_SECONDS` / `_BATCH_SIZE` | `2` / `50` |
 
 At least one weight must be greater than zero (validated at start-up).

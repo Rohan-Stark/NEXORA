@@ -1,4 +1,7 @@
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from nexora_agent.execution.result import ExecutionResult
 
 
 class AgentError(Exception):
@@ -105,6 +108,21 @@ class TaskValidationFailure(AgentError):
 
 
 class ExecutionFailure(AgentError):
-    """A command could not be started or supervised; maps to a `start_failed` result."""
+    """A command could not be started or supervised; maps to a `start_failed` result.
+
+    An engine that already built the full result (failure category, container metadata) attaches it.
+    """
 
     code = "execution_failed"
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        result: "ExecutionResult | None" = None,
+        code: str | None = None,
+        retryable: bool | None = None,
+        **context: Any,
+    ) -> None:
+        super().__init__(message, code=code, retryable=retryable, **context)
+        self.result = result

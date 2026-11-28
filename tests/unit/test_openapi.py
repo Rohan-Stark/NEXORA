@@ -34,6 +34,8 @@ def test_openapi_contract_without_application_startup() -> None:
         ("GET", "/scheduler/explanations/{task_id}"),
         ("GET", "/scheduler/history"),
         ("GET", "/scheduler/metrics"),
+        ("GET", "/scheduler/status"),
+        ("GET", "/cluster/summary"),
     }
     assert schema["info"]["version"] == settings.api_version
     for key, operation in operations.items():

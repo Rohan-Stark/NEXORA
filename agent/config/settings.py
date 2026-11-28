@@ -72,6 +72,25 @@ class AgentSettings(BaseSettings):
     health_host: str = "127.0.0.1"
     health_port: int = Field(default=8477, ge=0, le=65_535)
 
+    execution_engine: Literal["docker", "local"] = "docker"
+    container_network: Literal["none", "bridge"] = "none"
+    container_user: str | None = "65534:65534"
+    container_read_only: bool = True
+    container_pids_limit: int = Field(default=256, ge=16, le=32_768)
+    container_disk_limit_mib: int = Field(default=256, ge=16, le=65_536)
+    container_max_cpu_cores: float | None = Field(default=None, gt=0)
+    container_max_memory_mib: int | None = Field(default=None, ge=16)
+    image_pull_policy: Literal["if_not_present", "always", "never"] = "if_not_present"
+    image_pull_timeout: float = Field(default=300.0, gt=0, le=3600)
+    allowed_images: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: ["python", "node", "ubuntu"]
+    )
+    monitor_interval: float = Field(default=5.0, gt=0, le=300)
+    watchdog_interval: float = Field(default=5.0, gt=0, le=300)
+    watchdog_grace_seconds: float = Field(default=15.0, ge=0, le=600)
+    log_drain_timeout: float = Field(default=10.0, ge=0, le=300)
+    execution_archive_keep: int = Field(default=50, ge=0, le=10_000)
+
     @field_validator("node_name")
     @classmethod
     def _node_name(cls, value: str | None) -> str | None:
@@ -124,6 +143,39 @@ class AgentSettings(BaseSettings):
                     f"invalid tag '{tag[:32]}': use lowercase letters, digits, '.', '_', ':' and '-'"
                 )
         return tags
+
+    @field_validator("allowed_images", mode="before")
+    @classmethod
+    def _split_images(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            return [item.strip() for item in value.split(",") if item.strip()]
+        return value
+
+    @field_validator("allowed_images")
+    @classmethod
+    def _images(cls, value: list[str]) -> list[str]:
+        if not value:
+            raise ValueError(
+                "at least one image pattern is required (use '*' to allow every image)"
+            )
+        for pattern in value:
+            if not re.fullmatch(r"[A-Za-z0-9._/*?-]{1,128}", pattern):
+                raise ValueError(f"invalid image pattern '{pattern[:32]}'")
+        return value
+
+    @field_validator("container_user", mode="before")
+    @classmethod
+    def _container_user(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            text = value.strip()
+            if not text:
+                return None  # the image's own user
+            if text in ("root", "0") or text.startswith(("root:", "0:")):
+                raise ValueError("containers may not run as root")
+            if not re.fullmatch(r"[A-Za-z0-9_.-]+(:[A-Za-z0-9_.-]+)?", text):
+                raise ValueError("must look like 'name', 'uid' or 'uid:gid'")
+            return text
+        return value
 
     @field_validator("health_host")
     @classmethod

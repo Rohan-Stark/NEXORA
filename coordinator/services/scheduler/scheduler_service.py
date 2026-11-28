@@ -100,6 +100,9 @@ class SchedulerService(SchedulerServiceContract):
         self.policy = SchedulingPolicy.from_settings(settings)
         self._wake = asyncio.Event()
         self._last_failover = 0.0
+        self.last_cycle: CycleReport | None = None
+        self.last_cycle_at: datetime | None = None
+        self.loop_running = False
 
     # -- public contract -----------------------------------------------------------------
 
@@ -231,6 +234,7 @@ class SchedulerService(SchedulerServiceContract):
                 candidate_count=row.candidate_count,
                 scheduler_version=row.scheduler_version,
                 decided_at=row.decided_at,
+                task_name=row.task_name,
             )
             for row in page
         ]
@@ -255,6 +259,13 @@ class SchedulerService(SchedulerServiceContract):
             failover_enabled=self._settings.failover_enabled,
             require_container_runtime=self.policy.require_container_runtime,
         )
+        self.loop_running = True
+        try:
+            await self._loop(stop)
+        finally:
+            self.loop_running = False
+
+    async def _loop(self, stop: asyncio.Event) -> None:
         while not stop.is_set():
             try:
                 await self.run_once()
@@ -279,7 +290,12 @@ class SchedulerService(SchedulerServiceContract):
             failovers = await self._run_failover()
             tasks = await self._tasks.queued_tasks(self._settings.scheduler_batch_size)
             report = await self._place_queue(tasks)
-        return replace(report, failovers=failovers, duration_seconds=time.perf_counter() - started)
+        report = replace(
+            report, failovers=failovers, duration_seconds=time.perf_counter() - started
+        )
+        self.last_cycle = report
+        self.last_cycle_at = self._clock.now()
+        return report
 
     # -- internals ---------------------------------------------------------------------------
 

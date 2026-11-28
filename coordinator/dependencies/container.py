@@ -7,6 +7,7 @@ from nexora_coordinator.core.clock import Clock
 from nexora_coordinator.core.config import Settings
 from nexora_coordinator.database.unit_of_work import UnitOfWorkFactory
 from nexora_coordinator.events.bus import EventPublisher
+from nexora_coordinator.services.cluster_summary import ClusterSummaryService
 from nexora_coordinator.services.cluster_view import ClusterViewService
 from nexora_coordinator.services.health_service import HealthService
 from nexora_coordinator.services.heartbeat_service import HeartbeatService
@@ -35,3 +36,4 @@ class Container:
     health: HealthService
     sweeper: LivenessSweeper
     scheduler: SchedulerService
+    cluster_summary: ClusterSummaryService

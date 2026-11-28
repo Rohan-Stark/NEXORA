@@ -1,0 +1,88 @@
+/**
+ * Rules for the server-side proxy. The browser only ever talks to /api/coordinator/*; the operator token
+ * is added on the server. Only the operations the console needs are allowed through: everything that is
+ * agent-facing (register, heartbeat, started, result, log ingestion) is refused.
+ */
+
+const READABLE_ROOTS = new Set(["health", "nodes", "tasks", "scheduler", "cluster"]);
+const AGENT_ONLY_GET = new Set(["register", "heartbeat"]);
+
+export function isAllowed(method: string, segments: string[]): boolean {
+  const [root, ...rest] = segments;
+  if (!root || !READABLE_ROOTS.has(root)) return false;
+  if (segments.some((segment) => segment === "" || segment === "." || segment === "..")) return false;
+  if (method === "GET") return !(root === "nodes" && rest.length === 1 && AGENT_ONLY_GET.has(rest[0] ?? ""));
+  if (method === "POST") {
+    return (root === "tasks" && rest.length === 0) || (root === "scheduler" && rest.length === 1 && rest[0] === "evaluate");
+  }
+  return false;
+}
+
+export function targetUrl(baseUrl: string, segments: string[], search: string): string {
+  const base = baseUrl.replace(/\/+$/, "");
+  const path = segments.map((segment) => encodeURIComponent(segment)).join("/");
+  return `${base}/${path}${search}`;
+}
+
+export interface ProxyConfig {
+  baseUrl: string;
+  token: string;
+}
+
+export function readProxyConfig(env: Record<string, string | undefined> = process.env): ProxyConfig | null {
+  const baseUrl = env.NEXORA_COORDINATOR_URL?.trim();
+  const token = env.NEXORA_OPERATOR_TOKEN?.trim();
+  if (!baseUrl || !token) return null;
+  return { baseUrl, token };
+}
+
+export function errorBody(code: string, message: string): string {
+  return JSON.stringify({ error: { code, message, details: [], correlation_id: "dashboard-proxy" } });
+}
+
+const FORWARDED_REQUEST_HEADERS = ["content-type", "idempotency-key", "accept", "x-request-id"];
+const FORWARDED_RESPONSE_HEADERS = ["content-type", "x-request-id", "x-correlation-id", "retry-after"];
+
+export async function forward(
+  request: Request,
+  segments: string[],
+  config: ProxyConfig,
+  fetcher: typeof fetch = fetch,
+  timeoutMs = 20_000,
+): Promise<Response> {
+  const url = new URL(request.url);
+  const headers = new Headers({ authorization: `Bearer ${config.token}` });
+  for (const name of FORWARDED_REQUEST_HEADERS) {
+    const value = request.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  const hasBody = request.method !== "GET" && request.method !== "HEAD";
+  try {
+    const upstream = await fetcher(targetUrl(config.baseUrl, segments, url.search), {
+      method: request.method,
+      headers,
+      body: hasBody ? await request.text() : undefined,
+      cache: "no-store",
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    const responseHeaders = new Headers();
+    for (const name of FORWARDED_RESPONSE_HEADERS) {
+      const value = upstream.headers.get(name);
+      if (value) responseHeaders.set(name, value);
+    }
+    responseHeaders.set("cache-control", "no-store");
+    return new Response(upstream.status === 204 ? null : await upstream.text(), {
+      status: upstream.status,
+      headers: responseHeaders,
+    });
+  } catch (error) {
+    const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+    return new Response(
+      errorBody(
+        timedOut ? "COORDINATOR_TIMEOUT" : "COORDINATOR_UNREACHABLE",
+        timedOut ? "The coordinator did not answer in time." : "The coordinator cannot be reached from the dashboard server.",
+      ),
+      { status: timedOut ? 504 : 502, headers: { "content-type": "application/json", "cache-control": "no-store" } },
+    );
+  }
+}

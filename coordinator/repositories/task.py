@@ -84,11 +84,11 @@ class TaskRepository:
         return list((await self._session.execute(statement)).scalars())
 
     async def list_queued(self, limit: int) -> list[Task]:
-        """Queued tasks, oldest first (FIFO, served by ix_tasks_queue)."""
+        """Queued tasks: highest priority first, then oldest first (served by ix_tasks_queue)."""
         statement = (
             sa.select(Task)
             .where(Task.status == TaskStatus.QUEUED)
-            .order_by(Task.created_at, Task.id)
+            .order_by(Task.priority.desc(), Task.created_at, Task.id)
             .limit(limit)
         )
         return list((await self._session.execute(statement)).scalars())

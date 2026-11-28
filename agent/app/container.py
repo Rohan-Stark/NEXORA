@@ -10,7 +10,9 @@ from nexora_agent.collectors.snapshot import HardwareCollector, NodeHardwareSnap
 from nexora_agent.communication.api_client import ApiClient
 from nexora_agent.communication.models import RegistrationResponse
 from nexora_agent.config.settings import AgentSettings
+from nexora_agent.execution.docker.docker_client import DockerClient
 from nexora_agent.execution.engine import ExecutionEngine
+from nexora_agent.execution.execution_manager import ExecutionManager
 from nexora_agent.execution.local import LocalExecutionEngine
 from nexora_agent.heartbeat.sampler import UsageSampler
 from nexora_agent.heartbeat.service import HeartbeatService
@@ -53,11 +55,24 @@ def _node_name(settings: AgentSettings) -> str:
     return cleaned.strip() or "unknown-host"
 
 
+def build_engine(
+    settings: AgentSettings, metrics: RuntimeMetrics, *, docker_client: DockerClient | None = None
+) -> ExecutionEngine:
+    """Docker containers by default; local processes only when explicitly selected (development)."""
+    if settings.execution_engine == "local":
+        return LocalExecutionEngine(
+            kill_grace_seconds=settings.kill_grace_seconds,
+            capture_bytes=settings.task_output_capture_bytes,
+        )
+    return ExecutionManager.from_settings(settings, metrics, client=docker_client)
+
+
 def build_container(
     settings: AgentSettings,
     *,
     engine: ExecutionEngine | None = None,
     api: ApiClient | None = None,
+    docker_client: DockerClient | None = None,
 ) -> AgentContainer:
     metrics = RuntimeMetrics()
     identity = NodeIdentity(node_name=_node_name(settings), tags=list(settings.node_tags))
@@ -109,11 +124,7 @@ def build_container(
         settings,
         identity,
         state,
-        engine
-        or LocalExecutionEngine(
-            kill_grace_seconds=settings.kill_grace_seconds,
-            capture_bytes=settings.task_output_capture_bytes,
-        ),
+        engine or build_engine(settings, metrics, docker_client=docker_client),
         reporter,
         streamer,
         store,
@@ -130,7 +141,7 @@ def build_container(
         settings.heartbeat_interval,
         runtime,
     )
-    polling = TaskPollingService(runtime)
+    polling = TaskPollingService(runtime, require_command=settings.execution_engine == "local")
     heartbeat.add_listener(polling)
 
     def configure(response: RegistrationResponse, snapshot: NodeHardwareSnapshot) -> None:

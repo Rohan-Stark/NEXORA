@@ -127,7 +127,9 @@ class NodeSummary(ResponseModel):
             "gpu_model": node.gpu_model,
             "status": node.status,
             "registered_at": node.registered_at,
-            "last_seen_at": node.last_seen_at,
+            "last_seen_at": max(node.last_seen_at, view.metrics.recorded_at)
+            if view.metrics
+            else node.last_seen_at,
             "latest_metrics": MetricsSample.from_data(view.metrics) if view.metrics else None,
             "allocation": NodeAllocation.from_data(view.allocation),
         }

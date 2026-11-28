@@ -8,7 +8,7 @@ Code: `coordinator/services/scheduler/failover_manager.py`, `TaskService.failove
 |-------|---------------|-------------|
 | `node_offline` | Node status is `offline` (the liveness sweeper or an operator set it) | `assigned` at once; `running` after the running grace |
 | `heartbeat_timeout` | No heartbeat for more than `failover_heartbeat_timeout_seconds` (40) | Same |
-| `node_unhealthy` | Container runtime missing while `scheduler_require_container_runtime` is on | `assigned` only |
+| `node_unhealthy` | Container runtime missing while `scheduler_require_container_runtime` is on (the default) | `assigned` only |
 | `agent_lost_task` / `execution_failure` / `assignment_timeout` | Reserved for explicit events recorded by the coordinator | per event |
 | `manual` | `SchedulerService.reschedule_task` | `assigned` |
 

@@ -7,6 +7,8 @@ import pytest
 from agent_support import assignment, heartbeat_reply, register_reply
 
 from nexora_agent.communication import models as agent
+from nexora_agent.execution.failures import FailureCategory as AgentCategory
+from nexora_agent.execution.result import ContainerMetadata
 from nexora_agent.execution.result import TerminationReason as AgentTermination
 from nexora_agent.logging import LogLevel as AgentLevel
 from nexora_agent.logging import LogStream as AgentStream
@@ -163,4 +165,62 @@ def test_enumerations_match_the_coordinator() -> None:
     assert {v.value for v in AgentLevel} == {v.value for v in coordinator_enums.LogLevel}
     assert {v.value for v in AgentStream} == {v.value for v in coordinator_enums.LogStream}
     reportable = {v.value for v in coordinator_enums.TerminationReason} - {"lost"}
-    assert {v.value for v in AgentTermination} <= reportable
+    assert {v.value for v in AgentTermination} == reportable
+
+
+def test_container_results_with_metadata_are_accepted_by_the_coordinator() -> None:
+    container = ContainerMetadata(
+        container_id="c" * 64,
+        image="python:3.12",
+        image_id="sha256:" + "a" * 64,
+        oom_killed=True,
+        pull_seconds=1.5,
+        start_seconds=0.3,
+        peak_memory_mib=63.9,
+        limits={
+            "cpu_cores": 1.0,
+            "memory_mib": 64,
+            "network": "none",
+            "read_only": True,
+            "user": None,
+        },
+        lifecycle=[
+            {"state": "created", "at": "2026-01-01T00:00:00+00:00"},
+            {"state": "failed", "at": "2026-01-01T00:00:01+00:00", "detail": "x"},
+        ],
+    )
+    request_ = agent.ResultRequest(
+        attempt=1,
+        termination_reason=AgentTermination.OOM_KILLED,
+        exit_code=137,
+        duration_seconds=2.0,
+        error_message="the container ran out of memory",
+        failure_category="oom",
+        retryable=False,
+        recovery="raise memory_mib",
+        output_bytes=10,
+        container=container,
+    )
+
+    parsed = coordinator_tasks.TaskResultRequest.model_validate(request_.to_payload())
+
+    assert parsed.failure_category is coordinator_enums.FailureCategory.OOM
+    assert parsed.container is not None and parsed.container.oom_killed
+
+
+def test_a_pull_failure_with_failure_details_satisfies_the_coordinator() -> None:
+    request_ = agent.ResultRequest(
+        attempt=1,
+        termination_reason=AgentTermination.IMAGE_PULL_FAILED,
+        error_message="manifest unknown",
+        failure_category="image_pull",
+        retryable=False,
+    )
+    coordinator_tasks.TaskResultRequest.model_validate(request_.to_payload())
+
+
+def test_the_container_metadata_fields_and_failure_categories_match_the_coordinator() -> None:
+    assert set(ContainerMetadata.model_fields) == set(
+        coordinator_tasks.ContainerReport.model_fields
+    )
+    assert {v.value for v in AgentCategory} == {v.value for v in coordinator_enums.FailureCategory}

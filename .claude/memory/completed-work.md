@@ -48,3 +48,16 @@ paths. Final real-service acceptance is pending, not completed. See `docs/api/co
 - Tests: scheduler unit tests, real-service integration tests (GPU, Mac, backend scenarios, failover), benchmark
   for 10/50/100/500 nodes. Docs: scheduler design, placement engine, failover strategy, scheduler API, benchmarks.
 - Decisions DM-0033 to DM-0037.
+
+
+## Phase 5 - Execution plane (2026-11-28)
+
+- Docker execution engine behind `DockerClient`; image manager, container builder (security policy), lifecycle,
+  cleanup and orphan sweep, log capture with reconnect and recovery, monitor, watchdog, failure categories,
+  result collector and local archive, execution metrics.
+- Coordinator: migration `0003`, extended result schema and persistence, placement association; container
+  runtime required by default.
+- Tests: SDK-translation, engine, logs, cleanup, watchdog, whole-agent (fake runtime with real subprocesses),
+  integration against the real coordinator, e2e for a real daemon (skipped without one).
+- Docs: execution plane, container runtime, log streaming, security model, execution API; decisions DM-0038 to
+  DM-0044.

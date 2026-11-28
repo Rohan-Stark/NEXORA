@@ -2,8 +2,9 @@ import contextlib
 from collections.abc import Callable
 from typing import Any
 
-import docker
 from pydantic import BaseModel, ConfigDict
+
+from nexora_agent.execution.docker.docker_client import default_sdk_client
 
 CLIENT_TIMEOUT_SECONDS = 3
 
@@ -19,7 +20,7 @@ class DockerInfo(BaseModel):
 
 
 def _default_client() -> Any:
-    return docker.from_env(timeout=CLIENT_TIMEOUT_SECONDS)
+    return default_sdk_client(CLIENT_TIMEOUT_SECONDS)
 
 
 def collect_docker(client_factory: Callable[[], Any] = _default_client) -> DockerInfo:

@@ -253,7 +253,14 @@ def quick_collector(tmp_path: Any, host: str | None = "127.0.0.1") -> HardwareCo
 class AgentHarness:
     """One agent process-in-a-task wired to a scripted coordinator, with helpers to wait on its behaviour."""
 
-    def __init__(self, coordinator: ScriptedCoordinator, tmp_path: Any, **overrides: Any) -> None:
+    def __init__(
+        self,
+        coordinator: ScriptedCoordinator,
+        tmp_path: Any,
+        engine: Any = None,
+        docker_client: Any = None,
+        **overrides: Any,
+    ) -> None:
         values: dict[str, Any] = {
             "coordinator_url": coordinator.url,
             "join_token": JOIN_TOKEN,
@@ -272,11 +279,12 @@ class AgentHarness:
             "health_port": 0,
             "http_timeout": 2.0,
             "http_connect_timeout": 1.0,
+            "execution_engine": "local",
         }
         values.update(overrides)
         self.settings = AgentSettings(_env_file=None, **values)
         self.coordinator = coordinator
-        self.container = build_container(self.settings)
+        self.container = build_container(self.settings, engine=engine, docker_client=docker_client)
         self.application = AgentApplication(self.container)
         self.stop_event = asyncio.Event()
         self.exit_code: int | None = None

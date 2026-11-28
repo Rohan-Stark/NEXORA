@@ -21,8 +21,11 @@ class TaskDispatcher(Protocol):
     async def stop_tasks(self, orders: list[StopOrder]) -> None: ...
 
 
-def to_task_spec(assignment: AssignmentWire) -> TaskSpec:
-    """Validate an assignment and convert it to the runtime DTO."""
+def to_task_spec(assignment: AssignmentWire, *, require_command: bool = True) -> TaskSpec:
+    """Validate an assignment and convert it to the runtime DTO.
+
+    The container engine can run an image's default command, so it passes `require_command=False`.
+    """
 
     def invalid(field_name: str, problem: str) -> TaskValidationFailure:
         return TaskValidationFailure(
@@ -36,11 +39,11 @@ def to_task_spec(assignment: AssignmentWire) -> TaskSpec:
         raise invalid("attempt", "must be at least 1")
     if not assignment.name.strip():
         raise invalid("name", "must not be empty")
-    if not assignment.command:
+    if require_command and not assignment.command:
         raise invalid(
             "command", "is required: the local engine cannot run an image's default command"
         )
-    for item in assignment.command:
+    for item in assignment.command or []:
         if not item or "\x00" in item or len(item.encode()) > 4096:
             raise invalid("command", "items must be 1 to 4096 bytes without NUL characters")
     if not 1 <= assignment.timeout_seconds <= MAX_TIMEOUT_SECONDS:
@@ -53,9 +56,12 @@ def to_task_spec(assignment: AssignmentWire) -> TaskSpec:
         attempt=assignment.attempt,
         name=assignment.name,
         image=assignment.image,
-        command=tuple(assignment.command),
+        command=tuple(assignment.command or ()),
         timeout_seconds=assignment.timeout_seconds,
         environment=dict(assignment.environment),
+        cpu_cores=assignment.required_resources.cpu_cores,
+        memory_mib=assignment.required_resources.memory_mib,
+        gpu=assignment.required_resources.gpu,
     )
 
 
@@ -66,8 +72,9 @@ class TaskPollingService:
     heartbeat, so the heartbeat cadence is the polling cadence and `HeartbeatService.poll_now` polls early.
     """
 
-    def __init__(self, dispatcher: TaskDispatcher) -> None:
+    def __init__(self, dispatcher: TaskDispatcher, *, require_command: bool = True) -> None:
         self._dispatcher = dispatcher
+        self._require_command = require_command
         self._active = False
 
     @property
@@ -88,7 +95,7 @@ class TaskPollingService:
         specs: list[TaskSpec] = []
         for assignment in response.assignments:
             try:
-                specs.append(to_task_spec(assignment))
+                specs.append(to_task_spec(assignment, require_command=self._require_command))
             except TaskValidationFailure as failure:
                 _log.error("task.invalid", **failure.context, message=failure.message)
                 await self._dispatcher.reject(assignment, failure)

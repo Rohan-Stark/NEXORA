@@ -287,6 +287,7 @@ class LogStreamer:
         channel.failures += 1
         channel.retry_at = time.monotonic() + self._policy.delay(channel.failures)
         self._metrics.increment("retry_count")
+        self._metrics.increment("log_delivery_failures")
         _log.warning(
             "logs.delivery_failed",
             task_id=str(channel.task_id),

@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from typing import Any
 
 from nexora_agent.exceptions import ExecutionFailure
 from nexora_agent.execution.context import ExecutionContext
@@ -29,7 +30,7 @@ class RunningExecution(ABC):
 
 
 class ExecutionEngine(ABC):
-    """Runs task commands. Implementations: local processes now, Docker containers later."""
+    """Runs task commands. Implementations: local processes (development) and Docker containers."""
 
     @abstractmethod
     async def start(self, context: ExecutionContext) -> RunningExecution:
@@ -39,5 +40,21 @@ class ExecutionEngine(ABC):
         try:
             running = await self.start(context)
         except ExecutionFailure as failure:
-            return ExecutionResult.start_failure(failure.message)
+            return failure.result or ExecutionResult.start_failure(failure.message)
         return await running.wait()
+
+    async def recover(self) -> int:
+        """Remove what a previous agent instance left behind; returns how many items."""
+        return 0
+
+    async def open(self) -> None:
+        """Start background supervision (watchdog)."""
+        return None
+
+    async def close(self) -> None:
+        """Stop background supervision and release the runtime connection."""
+        return None
+
+    def health(self) -> dict[str, Any]:
+        """Engine details for the agent's health endpoint."""
+        return {}

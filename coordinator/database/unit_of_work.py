@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from nexora_coordinator.database.session import SessionFactory
 from nexora_coordinator.events.bus import EventPublisher
 from nexora_coordinator.events.types import DomainEvent
+from nexora_coordinator.repositories.cluster_stats import ClusterStatsRepository
 from nexora_coordinator.repositories.execution_result import ExecutionResultRepository
 from nexora_coordinator.repositories.heartbeat import HeartbeatRepository
 from nexora_coordinator.repositories.node import NodeRepository
@@ -32,6 +33,7 @@ class UnitOfWork:
     task_events: TaskEventRepository
     placement_history: PlacementHistoryRepository
     scheduler_events: SchedulerEventRepository
+    cluster_stats: ClusterStatsRepository
 
     def __init__(self, session_factory: SessionFactory, publisher: EventPublisher) -> None:
         self._session_factory = session_factory
@@ -48,6 +50,7 @@ class UnitOfWork:
         self.task_events = TaskEventRepository(self.session)
         self.placement_history = PlacementHistoryRepository(self.session)
         self.scheduler_events = SchedulerEventRepository(self.session)
+        self.cluster_stats = ClusterStatsRepository(self.session)
         return self
 
     async def __aexit__(

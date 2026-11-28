@@ -84,7 +84,7 @@ class Settings(DatabaseSettings):
     scheduler_weight_health: float = Field(default=0.10, ge=0)
     scheduler_weight_failures: float = Field(default=0.05, ge=0)
     scheduler_gpu_idle_penalty: float = Field(default=60.0, ge=0, le=100)
-    scheduler_require_container_runtime: bool = False
+    scheduler_require_container_runtime: bool = True
 
     failover_enabled: bool = True
     failover_interval_seconds: float = Field(default=5.0, gt=0)

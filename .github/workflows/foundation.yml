@@ -84,7 +84,7 @@ jobs:
             infra/requirements/dev.txt
       # The coordinator package is installed only for the contract tests (its schemas).
       - run: python -m pip install ./coordinator ./agent -r infra/requirements/dev.txt
-      - run: python -m ruff check agent tests/agent_support.py tests/live_coordinator.py tests/unit/test_agent_*.py tests/integration/test_agent_integration.py tests/e2e
+      - run: python -m ruff check agent tests/agent_support.py tests/live_coordinator.py tests/docker_fake.py tests/docker_support.py tests/unit/test_agent_*.py tests/integration/test_agent_*.py tests/e2e
         if: matrix.os == 'ubuntu-latest'
       - run: python -m mypy --package nexora_agent
         if: matrix.os == 'ubuntu-latest'
@@ -120,4 +120,5 @@ jobs:
             coordinator/pyproject.toml
             infra/requirements/dev.txt
       - run: python -m pip install ./coordinator ./agent -r infra/requirements/dev.txt
-      - run: python -m pytest -m "integration or e2e" tests/integration/test_agent_integration.py tests/e2e
+      # The ubuntu runner has Docker, so tests/e2e/test_docker_e2e.py runs against a real daemon here.
+      - run: python -m pytest -m "integration or e2e" tests/integration/test_agent_integration.py tests/integration/test_agent_docker_execution.py tests/e2e

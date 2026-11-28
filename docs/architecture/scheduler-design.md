@@ -59,7 +59,7 @@ All filters run for every node (no short circuit) so an explanation lists every 
 | Filter | Rejection codes |
 |--------|-----------------|
 | NodeHealthFilter | `node_offline`, `heartbeat_stale` (older than `failover_heartbeat_timeout_seconds`) |
-| ContainerRuntimeFilter | `docker_unavailable` (only when `scheduler_require_container_runtime`, DM-0034) |
+| ContainerRuntimeFilter | `docker_unavailable` (while `scheduler_require_container_runtime` is on, the default since DM-0044) |
 | OSFilter | `os_mismatch` |
 | CPUFilter | `insufficient_cpu` (allocatable 90 % minus reservations) |
 | RAMFilter | `insufficient_memory` (allocatable minus reservations, and free right now) |
@@ -92,5 +92,5 @@ configurable through `NEXORA_SCHEDULER_WEIGHT_*` and normalised, so only ratios 
 
 - One GPU per node is exclusive to one task; fractional GPU is not modelled.
 - Tags, priority and estimated runtime are accepted but not enforced (DM-0037).
-- Execution is a local process until Prompt 5; the Docker filter is therefore off by default (DM-0034).
+- Tasks run in Docker containers (Phase 5), so the container-runtime filter is on by default (DM-0044).
 - No preemption, no gang scheduling, no learned placement.

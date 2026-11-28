@@ -656,3 +656,102 @@ execution only (DM-0025 to DM-0032). It does not authorize Docker execution, sch
 - **Tradeoffs:** Accepting unenforced fields may mislead callers; the API and design page say so.
 - **Future impact:** Node labels and a priority column are additive migrations.
 
+## DM-0038: Execution plane layout, engine selection and one Docker seam
+
+- **Date / status:** 2026-11-28 / Accepted. Refines DM-0025 and DM-0029.
+- **Problem:** Tasks must run in containers inside the agent; the Phase 3 agent had one `ExecutionEngine`
+  (local processes) and the brief's `agent/app/execution/` tree does not match the repository's layout.
+- **Alternatives:** Put container code in the runtime manager; replace the local engine; a parallel
+  `agent/app/execution` package.
+- **Decision:** A second `ExecutionEngine`, `ExecutionManager` (facade) over `DockerExecutionEngine`, in the
+  existing `nexora_agent.execution` package, with `docker/` and `monitoring/` sub-packages. The runtime keeps
+  task registry, node state and reporting; the manager owns image, container, logs, monitoring, cleanup and
+  result building. `DockerClient` is the single seam to a container runtime: `SdkDockerClient` is the only
+  module importing the Docker SDK. The default engine is `docker`; `NEXORA_AGENT_EXECUTION_ENGINE=local`
+  selects local processes for development, and the daemon-free test harnesses set it explicitly. Log buffer,
+  streamer and publisher already exist (`nexora_agent.logging.LogStreamer`) and are reused, not rebuilt.
+- **Tradeoffs:** The brief's module names are mapped, not literal (documented in the execution plane page).
+  Making `docker` the default means an agent without Docker fails tasks (as `node` failures) instead of
+  silently running them on the host.
+- **Future impact:** Another runtime (containerd, Podman API) is another `DockerClient`.
+
+## DM-0039: Result consistency and persistence of execution details
+
+- **Date / status:** 2026-11-28 / Accepted. Extends DM-0016 and DM-0029.
+- **Problem:** The coordinator stored only the exit code and reason; the brief asks for container metadata,
+  failure metadata, the placement association and an audit trail, and results must survive coordinator
+  outages.
+- **Alternatives:** A new execution-events table; storing everything in `task_events`; separate upload calls.
+- **Decision:** One result request, optional extra fields: `failure_category`, `retryable`, `recovery`,
+  `output_bytes` and a bounded `container` document (ids, OOM flag, pull and start seconds, peak memory,
+  applied limits, lifecycle timeline). Migration `0003` adds nullable columns to `execution_results` and a
+  `placement_id` foreign key (resolved when the result is stored); the lifecycle timeline is the execution
+  event audit trail. Old agents and old results are unaffected. The agent writes a result to its state file
+  when it is queued (not only after a failure), retries with backoff, and an identical repeat is accepted by
+  the coordinator, so a coordinator outage or an agent crash after the task ended does not lose the result.
+- **Tradeoffs:** JSONB metadata is not queryable by a typed schema; input is bounded and validated. Per-event
+  rows would give finer queries at the cost of a table that grows per container step.
+- **Future impact:** Typed columns can be promoted from the JSON where queries need them.
+
+## DM-0040: Container security model
+
+- **Date / status:** 2026-11-28 / Accepted.
+- **Problem:** Tasks are untrusted code on operator machines.
+- **Decision:** Restrictive defaults, configurable only towards the safe side where it is cheap: read-only
+  root, size-limited tmpfs for `/tmp` and `/workspace`, non-root user (root refused), all capabilities dropped,
+  `no-new-privileges`, never privileged, no host mounts or Docker socket, no network by default (`none`;
+  `bridge` optional, host and shared modes impossible), memory limit with swap disabled, CPU quota, process
+  limit, `init`, capped json logs, the task's environment only. Details and tradeoffs are in the security
+  model page.
+- **Tradeoffs:** The defaults break tasks that need the network, root or large scratch space; the operator opts
+  out node-wide. tmpfs disk limits are RAM-backed.
+- **Future impact:** A per-task network opt-in, seccomp profiles and sandboxed runtimes (gVisor) are additive.
+
+## DM-0041: Image policy
+
+- **Date / status:** 2026-11-28 / Accepted.
+- **Decision:** An allow-list of repository patterns (default `python`, `node`, `ubuntu`; `*` opens it),
+  syntax validation, pull policy `if_not_present` (also `always`, `never`), pull retries with backoff for
+  transient failures only, serialised concurrent pulls, usage tracking, and an explicit `update`. Digest pins
+  are accepted.
+- **Tradeoffs:** Tags move; pinning is the task author's job. There is no image garbage collection yet.
+- **Future impact:** Registry credentials, digest allow-lists and pruning are additive.
+
+## DM-0042: Log delivery strategy
+
+- **Date / status:** 2026-11-28 / Accepted. Builds on DM-0029.
+- **Decision:** Follow stdout and stderr separately with runtime timestamps from the first byte; reconnect from
+  the last timestamp with duplicate suppression; drain both streams (up to a timeout) before removing the
+  container; recover a lost stream from the runtime's stored logs; deliver through the existing durable
+  per-task queue with idempotent (`attempt`, `seq`) writes. Platform events share the channel on the `system`
+  stream. Memory is bounded (oldest dropped beyond 50 000 pending entries).
+- **Tradeoffs:** No cross-stream ordering guarantee; a killed agent can lose up to one flush interval of fresh
+  output; a very long outage beyond the memory bound drops the oldest entries (counted and logged).
+- **Future impact:** Disk-backed spill for long outages.
+
+## DM-0043: Failure taxonomy and retry advice
+
+- **Date / status:** 2026-11-28 / Accepted.
+- **Decision:** Seven categories (`image_pull`, `container_startup`, `execution`, `timeout`, `oom`, `node`,
+  `communication`), each with a structured error, a recommendation and a retry decision (`retry`,
+  `retry_elsewhere`, `do_not_retry`). Categories map onto the coordinator's existing termination reasons
+  (`image_pull_failed`, `start_failed`, `exited`, `timeout`, `oom_killed`); `communication` is a delivery
+  concern and never a task outcome. The agent only advises: the coordinator owns task retries (`max_attempts`,
+  opt-in failover), so a lost agent cannot multiply a task.
+- **Tradeoffs:** `node` and `container_startup` both report `start_failed`; the category tells them apart.
+- **Future impact:** The scheduler can use `retry_elsewhere` to exclude a node without new protocol.
+
+## DM-0044: Watchdog, cleanup and orphan policy; container runtime required by default
+
+- **Date / status:** 2026-11-28 / Accepted. Supersedes the default in DM-0034.
+- **Decision:** Every execution ends with removal of its container, volumes, networks and temporary directory,
+  confirmed by inspection; a failed cleanup leaves the container tracked until a sweep removes it. Containers
+  carry an owner label derived from the agent's state directory; start-up removes all of this agent's
+  leftovers, and the watchdog periodically removes untracked ones older than a minimum age, kills containers
+  past deadline plus grace, and reports memory pinned at its limit. Because tasks now run in Docker,
+  `NEXORA_SCHEDULER_REQUIRE_CONTAINER_RUNTIME` defaults to `true`; nodes on the development local engine need
+  it set to `false`.
+- **Tradeoffs:** Two agents sharing one state directory would remove each other's containers (the state lock
+  already forbids that). The minimum age delays removal of a true orphan by that long.
+- **Future impact:** Image pruning joins the sweep.
+

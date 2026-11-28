@@ -13,6 +13,9 @@ class TaskSpec:
     command: tuple[str, ...]
     timeout_seconds: int
     environment: dict[str, str] = field(default_factory=dict)
+    cpu_cores: float = 1.0
+    memory_mib: int = 512
+    gpu: bool = False
 
     @property
     def key(self) -> tuple[UUID, int]:

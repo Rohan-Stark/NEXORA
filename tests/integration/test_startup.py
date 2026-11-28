@@ -41,6 +41,8 @@ async def test_boot_openapi_and_dependency_recovery(
             "/scheduler/explanations/{task_id}": {"get"},
             "/scheduler/history": {"get"},
             "/scheduler/metrics": {"get"},
+            "/scheduler/status": {"get"},
+            "/cluster/summary": {"get"},
         }
         assert (await client.get("/docs")).status_code == 200
         await admin_sql(admin_database_url, f'ALTER DATABASE "{database}" ALLOW_CONNECTIONS false')

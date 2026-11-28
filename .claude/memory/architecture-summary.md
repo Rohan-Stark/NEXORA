@@ -23,7 +23,7 @@ control plane from the future agents and scheduler below. See `docs/api/coordina
   explain), reservations not measured usage, weighted score, FIFO without head-of-line blocking, failover returns
   tasks to `queued` (reason `reassigning`) and excludes the failed node.
 - **Logs:** PostgreSQL with caps and retention (DM-0020).
-- **Execution:** Docker is the target; Phase 3 runs local processes behind the `ExecutionEngine` interface
+- **Execution:** each task runs in its own hardened Docker container (Phase 5, DM-0038 to DM-0044); the local process engine remains behind the `ExecutionEngine` interface for development
   (DM-0030). The agent is `nexora_agent` (DM-0025): one asyncio loop, heartbeat-as-poll (DM-0026), loopback
   health endpoint (DM-0027), JSON local state (DM-0028), ordered outbox and retry (DM-0029), collector
   statuses (DM-0031).

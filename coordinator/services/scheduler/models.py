@@ -20,8 +20,8 @@ MAX_EXPLAINED_CANDIDATES = 50
 class TaskRequirement:
     """Everything the scheduler needs to know about a task; new constraints are added as fields.
 
-    `priority` and `estimated_runtime_seconds` are carried and explained but do not influence placement
-    yet (no priority queue or runtime model exists); see the placement engine design.
+    `estimated_runtime_seconds` is carried and explained but does not influence placement; `priority`
+    orders the queue (higher first) and never preempts a running task.
     """
 
     cpu_cores: Decimal = Decimal(1)
@@ -41,6 +41,7 @@ class TaskRequirement:
             gpu=task.req_gpu,
             gpu_model=task.req_gpu_model,
             os_type=task.req_os_type,
+            priority=task.priority,
             estimated_runtime_seconds=task.timeout_seconds,
         )
 
@@ -323,6 +324,7 @@ class StoredPlacement:
     scheduler_version: str
     decided_at: datetime
     explanation: dict[str, Any] | None = None
+    task_name: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

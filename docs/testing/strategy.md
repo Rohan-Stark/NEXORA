@@ -82,3 +82,18 @@ recorded in the pull request.
 
 `benchmarks/` holds reproducible measurements (scheduler throughput, heartbeat ingestion, log
 ingestion). Benchmarks are not pass/fail gates until baselines exist.
+
+## Container runtime tests (Phase 5)
+
+The agent reaches Docker only through `DockerClient`, which gives three levels of test without hiding the
+daemon's real behaviour:
+
+| Level | What runs | Where |
+|-------|-----------|-------|
+| SDK translation | `SdkDockerClient` against a mocked SDK: the exact create, pull, stop, kill, log and stats calls and the error mapping | `tests/unit/test_agent_docker_client.py` |
+| Engine, logs, cleanup, watchdog, whole agent | `FakeDockerClient` (`tests/docker_fake.py`): in-memory containers whose commands run as real subprocesses; faults are switches (pull errors, a daemon that disappears, broken log streams, containers that ignore stop) | `tests/unit/test_agent_docker_*.py`, `tests/integration/test_docker_execution.py` (real coordinator) |
+| Real daemon | a separate agent process, real images and containers, security probe from inside a container | `tests/e2e/test_docker_e2e.py` (marker `docker`; skipped when no daemon is reachable) |
+
+The first two levels run everywhere; the third needs a Docker host and registry access and is the only proof
+that the SDK calls do what Docker does. Every real-daemon test asserts that no `nexora.managed` container remains.
+

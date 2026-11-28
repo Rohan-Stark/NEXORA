@@ -10,13 +10,14 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
-from nexora_agent.execution.result import TerminationReason
+from nexora_agent.execution.result import ContainerMetadata, TerminationReason
 from nexora_agent.logging.records import LogLevel, LogStream
 
 __all__ = [
     "ActiveTaskRef",
     "AgentConfig",
     "AssignmentWire",
+    "ContainerMetadata",
     "HeartbeatRequest",
     "HeartbeatResponse",
     "LogBatchRequest",
@@ -159,6 +160,11 @@ class ResultRequest(_Request):
     exit_code: int | None = None
     duration_seconds: float | None = None
     error_message: str | None = None
+    failure_category: str | None = None
+    retryable: bool | None = None
+    recovery: str | None = None
+    output_bytes: int | None = None
+    container: ContainerMetadata | None = None
 
     def to_payload(self) -> dict[str, Any]:
         return self.model_dump(mode="json", exclude_none=True)

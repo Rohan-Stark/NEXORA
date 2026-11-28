@@ -37,6 +37,7 @@ markers = [
   "unit: no I/O beyond the process; fast",
   "integration: uses real PostgreSQL / Redis / Docker from docker-compose",
   "e2e: drives a full running Nexora stack",
+  "docker: needs a reachable Docker daemon (skipped when there is none)",
 ]
 
 [tool.coverage.run]

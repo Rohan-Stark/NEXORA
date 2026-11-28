@@ -1,6 +1,6 @@
 # Database design
 
-PostgreSQL 17, managed by Alembic. Revision `0001` creates the six tables below; revision `0002` adds `placement_history` and `scheduler_events` (see the end of this page). The coordinator's
+PostgreSQL 17, managed by Alembic. Revision `0001` creates the six tables below; revision `0002` adds `placement_history` and `scheduler_events`; revision `0003` extends `execution_results` (see the end of this page). The coordinator's
 SQLAlchemy models map the same keys, constraints and relationships; the service-backed schema test
 compares the migrated database with the models. See [migration operations](../api/coordinator.md).
 
@@ -358,4 +358,20 @@ Notable facts: `placement_selected`, `placement_failed`, `failover_triggered`, `
 | `ix_scheduler_events_occurred (occurred_at)` | Retention deletes |
 
 Retention for both tables follows the owning task (cascade). A dedicated janitor rule is a follow-up.
+
+## Revision `0003`: execution results (DM-0039)
+
+Additive and nullable; results written by older agents keep every new column empty.
+
+| Column of `execution_results` | Meaning |
+|-------------------------------|---------|
+| `failure_category` | `image_pull`, `container_startup`, `execution`, `timeout`, `oom`, `node`, `communication` (check constraint) |
+| `retryable`, `recovery` | the agent's retry advice and recommendation (stored, not acted on) |
+| `output_bytes` | bytes of output the agent captured (check `>= 0`) |
+| `container_metadata` JSONB | runtime, container and image ids, OOM flag, pull and start seconds, peak memory, applied limits, lifecycle timeline (must be an object) |
+| `placement_id` FK `placement_history` (set null) | the placement decision for this task on this node, resolved when the result is stored |
+
+Index `ix_execution_results_placement (placement_id) WHERE placement_id IS NOT NULL`: the foreign key's
+ON DELETE SET NULL must find referencing results when a task's history is deleted; partial because most rows
+may have no association. Downgrade drops the columns, constraints and index.
 

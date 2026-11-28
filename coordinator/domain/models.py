@@ -11,6 +11,7 @@ from nexora_coordinator.database.base import Base
 from nexora_coordinator.database.types import EnumText, in_values
 from nexora_coordinator.domain.enums import (
     Arch,
+    FailureCategory,
     LogLevel,
     LogStream,
     NodeStatus,
@@ -145,6 +146,7 @@ class Task(Base):
     req_os_type: Mapped[OsType | None] = mapped_column(EnumText(OsType))
     timeout_seconds: Mapped[int] = mapped_column(sa.Integer)
     max_attempts: Mapped[int] = mapped_column(sa.SmallInteger, server_default="1", default=1)
+    priority: Mapped[int] = mapped_column(sa.SmallInteger, server_default="0", default=0)
     attempt: Mapped[int] = mapped_column(sa.SmallInteger, server_default="0", default=0)
     run_count: Mapped[int] = mapped_column(sa.SmallInteger, server_default="0", default=0)
     status: Mapped[TaskStatus] = mapped_column(
@@ -197,6 +199,7 @@ class Task(Base):
         ),
         sa.CheckConstraint("timeout_seconds BETWEEN 1 AND 86400", name="ck_tasks_timeout_seconds"),
         sa.CheckConstraint("max_attempts BETWEEN 1 AND 5", name="ck_tasks_max_attempts"),
+        sa.CheckConstraint("priority BETWEEN 0 AND 100", name="ck_tasks_priority"),
         sa.CheckConstraint("attempt >= 0", name="ck_tasks_attempt"),
         sa.CheckConstraint("run_count >= 0 AND run_count <= attempt", name="ck_tasks_run_count"),
         sa.CheckConstraint(in_values("status", TaskStatus), name="ck_tasks_status"),
@@ -227,6 +230,7 @@ class Task(Base):
         ),
         sa.Index(
             "ix_tasks_queue",
+            sa.text("priority DESC"),
             "created_at",
             "id",
             postgresql_where=sa.text("status IN ('created','queued')"),
@@ -305,12 +309,36 @@ class ExecutionResult(Base):
     duration_seconds: Mapped[Decimal | None] = mapped_column(sa.Numeric(12, 3))
     error_message: Mapped[str | None] = mapped_column(sa.Text)
     output_location: Mapped[str] = mapped_column(sa.Text)
+    failure_category: Mapped[FailureCategory | None] = mapped_column(EnumText(FailureCategory))
+    retryable: Mapped[bool | None] = mapped_column(sa.Boolean)
+    recovery: Mapped[str | None] = mapped_column(sa.Text)
+    output_bytes: Mapped[int | None] = mapped_column(sa.BigInteger)
+    container_metadata: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    placement_id: Mapped[uuid.UUID | None] = mapped_column(
+        sa.ForeignKey("placement_history.id", ondelete="SET NULL")
+    )
     created_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), server_default=_NOW)
 
     task: Mapped[Task] = relationship(back_populates="result", lazy="raise")
 
     __table_args__ = (
         sa.UniqueConstraint("task_id", name="uq_execution_results_task_id"),
+        sa.CheckConstraint(
+            f"failure_category IS NULL OR {in_values('failure_category', FailureCategory)}",
+            name="ck_execution_results_failure_category",
+        ),
+        sa.CheckConstraint(
+            "output_bytes IS NULL OR output_bytes >= 0", name="ck_execution_results_output_bytes"
+        ),
+        sa.CheckConstraint(
+            "container_metadata IS NULL OR jsonb_typeof(container_metadata) = 'object'",
+            name="ck_execution_results_container_metadata",
+        ),
+        sa.Index(
+            "ix_execution_results_placement",
+            "placement_id",
+            postgresql_where=sa.text("placement_id IS NOT NULL"),
+        ),
         sa.CheckConstraint("attempt >= 1", name="ck_execution_results_attempt"),
         sa.CheckConstraint(
             in_values("termination_reason", TerminationReason), name="ck_execution_results_reason"

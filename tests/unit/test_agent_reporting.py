@@ -101,7 +101,12 @@ async def test_outage_keeps_reports_persists_them_and_retries_with_backoff(rig: 
     await wait_until(
         lambda: (
             rig.store.path.exists()
-            and bool(json.loads(rig.store.path.read_text(encoding="utf-8"))["pending_deliveries"])
+            and any(
+                item["attempts"] >= 1
+                for item in json.loads(rig.store.path.read_text(encoding="utf-8"))[
+                    "pending_deliveries"
+                ]
+            )
         )
     )
     assert rig.settled == []

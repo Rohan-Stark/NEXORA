@@ -68,6 +68,7 @@ def make_settings(database_url: str, redis_url: str, key_prefix: str, **override
         "auth_join_token": JOIN_TOKEN,
         "auth_operator_token": OPERATOR_TOKEN,
         "liveness_sweeper_enabled": False,
+        "scheduler_require_container_runtime": False,
     }
     values.update(overrides)
     return Settings(_env_file=None, **values)

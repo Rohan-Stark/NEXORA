@@ -24,3 +24,6 @@
 
 | R-12 | Scoring weights are judgement, not tuned on real workloads | Medium | Medium | Weights are configurable; every component is in the stored explanation; revisit with production data | Staff Engineer |
 | R-13 | A running task moved by failover may have partly executed on the old node | Medium | Medium | Grace period before moving running tasks; attempt fencing; document that tasks must be idempotent | Backend Lead |
+
+| R-14 | The Docker daemon is root on the node; whoever controls the agent's Docker access controls the node | Medium | High | Containers never get the socket or host mounts; allow-listed images; run the agent under a dedicated account; consider a sandboxed runtime for untrusted tasks | Platform Engineer |
+| R-15 | Real-Docker behaviour is unverified (KI-11) | High | Medium | Run the Docker e2e suite on a Docker host before relying on Phase 5; add it to CI | QA Lead |

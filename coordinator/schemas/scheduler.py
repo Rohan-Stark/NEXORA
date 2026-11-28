@@ -224,9 +224,35 @@ class ExplanationResponse(ResponseModel):
         )
 
 
+class CycleOut(ResponseModel):
+    considered: int
+    placed: int
+    unschedulable: int
+    conflicts: int
+    failovers: int
+    skipped: bool
+    duration_seconds: float
+
+
+class SchedulerStatus(ResponseModel):
+    """Whether the scheduler is configured, alive and what its last cycle did."""
+
+    enabled: bool
+    loop_running: bool
+    version: str
+    strategy: str
+    interval_seconds: float
+    failover_enabled: bool
+    require_container_runtime: bool
+    weights: dict[str, float]
+    last_cycle_at: UtcDatetime | None
+    last_cycle: CycleOut | None
+
+
 class PlacementHistoryItem(ResponseModel):
     id: UUID
     task_id: UUID
+    task_name: str | None
     node_id: UUID | None
     node_hostname: str | None
     attempt: int

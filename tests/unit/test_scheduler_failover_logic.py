@@ -159,3 +159,10 @@ def test_an_empty_metrics_snapshot_is_all_zero() -> None:
     data = SchedulerMetrics().snapshot()
     assert data["scheduler_requests_total"]["total"] == 0
     assert data["placement_duration"]["count"] == 0
+
+
+def test_the_container_runtime_is_required_by_default_now_that_execution_is_docker() -> None:
+    assert Settings.model_fields["scheduler_require_container_runtime"].default is True
+    assert SchedulingPolicy.from_settings(
+        settings(scheduler_require_container_runtime=True)
+    ).require_container_runtime

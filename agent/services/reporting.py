@@ -110,6 +110,10 @@ class TaskReporter:
             self._metrics.increment("deliveries_dropped_count")
             _log.error("delivery.dropped_overflow", kind=dropped.kind, task_id=str(dropped.task_id))
             self._settle(dropped)
+        if kind == "result":
+            self._persist(
+                force=True
+            )  # a result must survive an agent crash before its first attempt
         self._wake.set()
 
     def start(self) -> None:
@@ -200,6 +204,8 @@ class TaskReporter:
     def _failed(self, item: PendingDelivery, reason: str) -> None:
         item.attempts += 1
         self._failures += 1
+        if item.kind == "result":
+            self._metrics.increment("result_delivery_failures")
         _log.warning(
             "delivery.failed",
             kind=item.kind,

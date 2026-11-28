@@ -46,6 +46,7 @@ class AgentProcess:
             "NEXORA_AGENT_RETRY_MAX_DELAY": "0.5",
             "NEXORA_AGENT_LOG_FLUSH_INTERVAL": "0.2",
             "NEXORA_AGENT_LOG_LEVEL": "INFO",
+            "NEXORA_AGENT_EXECUTION_ENGINE": "local",
             "PYTHONUNBUFFERED": "1",
             "PYTHONIOENCODING": "utf-8",
             **self._extra_env,

@@ -43,7 +43,7 @@ All connections are outbound (DM-0010). The only listening socket is the loopbac
 | `heartbeat/` | `UsageSampler` and `HeartbeatService` |
 | `services/` | `NodeRegistrationService`, `TaskPollingService`, `TaskReporter` |
 | `runtime/` | `RuntimeManager`, task registry and the runtime task DTO |
-| `execution/` | `ExecutionEngine`, `LocalExecutionEngine`, context and result types |
+| `execution/` | `ExecutionEngine`, `ExecutionManager` and the Docker execution plane (see [Execution plane](execution-plane.md)), `LocalExecutionEngine` (development), context and result types |
 | `logging/` | Structured JSON logger and the `LogStreamer` |
 | `state/` | `NodeStateMachine` and the JSON `LocalStore` |
 | `exceptions/` | Structured error types |
@@ -121,8 +121,11 @@ that failure paths are tested with real code and injected failures.
 ## Execution design
 
 `ExecutionEngine` starts a command (`start(context) -> RunningExecution`) and the running execution can
-be awaited (`wait() -> ExecutionResult`) or stopped. `LocalExecutionEngine` runs child processes. A Docker
-engine is a later implementation of the same interface.
+be awaited (`wait() -> ExecutionResult`) or stopped. The default engine is `ExecutionManager`, which runs
+each task in its own Docker container ([Execution plane](execution-plane.md),
+[Container runtime](container-runtime.md)). `LocalExecutionEngine` runs child processes and is selected
+only with `NEXORA_AGENT_EXECUTION_ENGINE=local` (development and the daemon-free test suites); it
+enforces no limits and ignores the image. The command classification below describes the local engine.
 
 Command classification (DM-0030):
 
@@ -133,14 +136,16 @@ Command classification (DM-0030):
 | first item ends in `.py`, `.sh`, `.ps1`, `.bat`, `.cmd` | script | the interpreter for that extension, where the platform has one |
 | anything else | program | the argument vector, no shell |
 
-`ExecutionResult` is structured: termination reason (`exited`, `timeout`, `start_failed`), exit code,
+`ExecutionResult` is structured: termination reason (`exited`, `oom_killed`, `timeout`, `image_pull_failed`,
+`start_failed`), exit code,
 duration, error message, captured stdout and stderr tails with truncation flags, start and finish times.
 It maps one-to-one onto the coordinator's result request; Windows' unsigned exit codes are converted to
 signed 32-bit values. Children get a scrubbed environment (no secret-looking host variables, no
 `NEXORA_*`), the task's own variables and `NEXORA_TASK_ID` and `NEXORA_ATTEMPT`, a fresh working
 directory and unbuffered UTF-8 Python output.
 
-Limits: resource requests are not enforced and the image is ignored until the Docker engine exists.
+Limits (local engine): resource requests are not enforced and the image is ignored. The Docker engine enforces
+them.
 
 ## Error handling model
 
@@ -198,6 +203,7 @@ settings use the prefix.
 | `SHUTDOWN_GRACE_SECONDS`, `KILL_GRACE_SECONDS` | `10`, `5` | shutdown and process termination |
 | `TASK_OUTPUT_CAPTURE_BYTES` | `65536` | captured tail per stream |
 | `HEALTH_ENABLED`, `HEALTH_HOST`, `HEALTH_PORT` | `true`, `127.0.0.1`, `8477` | health endpoint (loopback only) |
+| `EXECUTION_ENGINE` and the `CONTAINER_*`, `IMAGE_*`, `ALLOWED_IMAGES`, `MONITOR_*`, `WATCHDOG_*` settings | `docker`, restrictive | see [Execution plane](execution-plane.md#configuration) |
 
 Run: `NEXORA_AGENT_COORDINATOR_URL=... NEXORA_AGENT_JOIN_TOKEN=... python -m nexora_agent`
 (`--env-file` reads a dotenv file, `--version`, `--print-state-docs`).

@@ -8,6 +8,16 @@ under Added, Changed, Removed or Fixed. Write "None." where a section has no ent
 
 ### Added
 
+- Phase 5 execution plane (`agent/execution/`): Docker container execution of assigned tasks with image
+  management (allow-list, pull policy, retries), a hardened container policy (read-only root, non-root user,
+  dropped capabilities, no network, memory/CPU/process/disk limits), live log capture with reconnect and
+  recovery, timeout enforcement, a watchdog and orphan sweeps, guaranteed cleanup, failure classification with
+  retry advice, structured results with container metadata, a local result archive and execution metrics.
+  Decisions DM-0038 to DM-0044. Migration `0003` stores failure category, container metadata, output bytes and
+  the placement association on results.
+- Execution tests: `DockerClient` fake with real subprocesses for the daemon-free suites, SDK-argument tests,
+  engine, log, cleanup, watchdog and whole-agent tests, integration tests on the real coordinator (full flow,
+  large output, coordinator outage), and end-to-end tests for a real Docker daemon (skipped without one).
 - Phase 4 scheduler (`coordinator/services/scheduler/`): hard filters (node health, OS, CPU, RAM, GPU, tags,
   overload, container runtime, failover exclusion), weighted scoring (CPU 30, RAM 30, GPU 25, health 10,
   failures 5, configurable, `spread` and `pack`), deterministic selection, stored explanations, a leader-locked
@@ -42,6 +52,12 @@ under Added, Changed, Removed or Fixed. Write "None." where a section has no ent
 
 ### Changed
 
+- The agent runs tasks in Docker by default; `NEXORA_AGENT_EXECUTION_ENGINE=local` selects the old local
+  process engine. The coordinator requires a container runtime for placement by default
+  (`NEXORA_SCHEDULER_REQUIRE_CONTAINER_RUNTIME=true`, DM-0044).
+- Results are written to the agent's state file as soon as they are queued, not only after a failed delivery.
+- Agent metrics gained the execution counters and timings; assignments may omit a command (the image default
+  runs); the agent reports `oom_killed` and `image_pull_failed` termination reasons.
 - Project renamed from DevMesh to Nexora (packages `nexora_coordinator`, `nexora_agent`, `NEXORA_*` settings).
 - The container-runtime requirement for placement is now a setting, default off (DM-0034).
 - Agent skill rule 2 amended: no inbound control surface; one optional loopback-only read-only health

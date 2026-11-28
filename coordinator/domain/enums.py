@@ -50,6 +50,18 @@ START_FAILURE_REASONS = frozenset(
 )
 
 
+class FailureCategory(StrEnum):
+    """The execution plane's classification of why an execution failed (DM-0039)."""
+
+    IMAGE_PULL = "image_pull"
+    CONTAINER_STARTUP = "container_startup"
+    EXECUTION = "execution"
+    TIMEOUT = "timeout"
+    OOM = "oom"
+    NODE = "node"
+    COMMUNICATION = "communication"
+
+
 class LogLevel(StrEnum):
     DEBUG = "debug"
     INFO = "info"

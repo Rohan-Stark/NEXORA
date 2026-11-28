@@ -89,8 +89,10 @@ class PlacementHistoryRepository:
         limit: int,
     ) -> Sequence[sa.Row[Any]]:
         """History rows without the (large) explanation document, newest first, within one scope."""
-        statement = sa.select(*_LIST_COLUMNS).where(
-            PlacementHistory.task_id.in_(sa.select(Task.id).where(Task.owner_scope == scope))
+        statement = (
+            sa.select(*_LIST_COLUMNS, Task.name.label("task_name"))
+            .join(Task, Task.id == PlacementHistory.task_id)
+            .where(Task.owner_scope == scope)
         )
         if task_id is not None:
             statement = statement.where(PlacementHistory.task_id == task_id)

@@ -11,9 +11,11 @@ from nexora_coordinator.schemas.scheduler import (
     EvaluationResponse,
     ExplanationResponse,
     PlacementHistoryItem,
+    SchedulerStatus,
     TaskRequirementRequest,
 )
 from nexora_coordinator.services.scheduler.enums import PlacementOutcome
+from nexora_coordinator.services.scheduler.models import SCHEDULER_VERSION
 
 router = APIRouter(prefix="/scheduler", tags=["scheduler"])
 
@@ -79,6 +81,46 @@ async def history(
     return Page(
         items=[PlacementHistoryItem.from_stored(item) for item in page.items],
         next_cursor=page.next_cursor,
+    )
+
+
+@router.get(
+    "/status",
+    summary="Scheduler status",
+    description="Configuration, whether the scheduling loop is running in this process and the outcome of "
+    "the last cycle. `last_cycle_at` is null until a cycle has run.",
+    response_model=SchedulerStatus,
+    responses=error_responses(401, 503),
+)
+async def scheduler_status(
+    principal: OperatorPrincipal, container: ContainerDep
+) -> SchedulerStatus:
+    scheduler = container.scheduler
+    settings = container.settings
+    last = scheduler.last_cycle
+    return SchedulerStatus.model_validate(
+        {
+            "enabled": settings.scheduler_enabled,
+            "loop_running": scheduler.loop_running,
+            "version": SCHEDULER_VERSION,
+            "strategy": scheduler.policy.strategy.value,
+            "interval_seconds": settings.scheduler_interval_seconds,
+            "failover_enabled": settings.failover_enabled,
+            "require_container_runtime": scheduler.policy.require_container_runtime,
+            "weights": scheduler.policy.weights.normalized(),
+            "last_cycle_at": scheduler.last_cycle_at,
+            "last_cycle": None
+            if last is None
+            else {
+                "considered": last.considered,
+                "placed": last.placed,
+                "unschedulable": last.unschedulable,
+                "conflicts": last.conflicts,
+                "failovers": last.failovers,
+                "skipped": last.skipped,
+                "duration_seconds": round(last.duration_seconds, 4),
+            },
+        }
     )
 
 

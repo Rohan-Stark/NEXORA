@@ -1,21 +1,25 @@
 # Pending work
 
+## Phase 5 acceptance (blocking the claim "runs real workloads in Docker")
+
+Run `tests/e2e/test_docker_e2e.py` on a machine with Docker (pytest `-m e2e`, with
+`NEXORA_TEST_DATABASE_URL` and `NEXORA_TEST_REDIS_URL`) and record the measured container start, pull and
+log delay numbers. Until then the SDK client has only been verified against a mocked SDK and the engine
+against an in-memory runtime.
+
 ## Next prompt
 
-Prompt 5: Docker execution plane (a second `ExecutionEngine`, resource limits enforced, then turn on
-`NEXORA_SCHEDULER_REQUIRE_CONTAINER_RUNTIME` by default per DM-0034). Not started. Out of scope so far: log
-streaming changes, dashboard, Tailscale, gRPC, marketplace, AI scheduling.
+Prompt 6: dashboard, cluster monitoring, real-time operations console. Not started. Out of scope so far:
+authentication, multi-tenancy, Tailscale automation, gRPC, marketplace, AI agents.
 
-## Scheduler follow-ups
+## Follow-ups
 
-- Node labels (tags) and a task priority column so `TagFilter` and priority can be enforced (DM-0037).
-- Retention rule for `placement_history` and `scheduler_events` (they cascade with tasks today).
-- Hosted CI run of the integration and benchmark jobs; Linux and macOS agent runs (KI-06).
-- Operator-triggered reschedule endpoint (the service method exists, no HTTP route).
-
-## Later (see `docs/product/roadmap.md`)
-
-Logs and observability, dashboard (information architecture first), hardening and release.
+- Hosted CI job for the Docker e2e tests (Linux runner with Docker).
+- Per-task network opt-in and registry credentials for private images (DM-0040, DM-0041).
+- Image pruning; disk-backed log spill for very long outages (DM-0042).
+- Node labels and task priority so the scheduler can enforce tags and priority (DM-0037).
+- Retention rules for `placement_history`, `scheduler_events`.
+- Linux and macOS agent runs.
 
 ## Open questions requiring a decision record before use
 

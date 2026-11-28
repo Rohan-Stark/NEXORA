@@ -1,11 +1,18 @@
 import re
+from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Any, Self
 from uuid import UUID
 
 from pydantic import Field, StringConstraints, field_validator, model_validator
 
-from nexora_coordinator.domain.enums import OsType, TaskStatus, TaskType, TerminationReason
+from nexora_coordinator.domain.enums import (
+    FailureCategory,
+    OsType,
+    TaskStatus,
+    TaskType,
+    TerminationReason,
+)
 from nexora_coordinator.domain.models import ExecutionResult, Task, TaskEvent
 from nexora_coordinator.domain.readmodels import TaskView
 from nexora_coordinator.schemas.common import (
@@ -56,6 +63,7 @@ class TaskCreateRequest(RequestModel):
     required_resources: RequiredResources = Field(default_factory=RequiredResources)
     timeout_seconds: Annotated[Integer, Field(ge=1, le=86_400)] = 3600
     max_attempts: Annotated[Integer, Field(ge=1, le=5)] = 1
+    priority: Annotated[Integer, Field(ge=0, le=100)] = 0
 
     @field_validator("name")
     @classmethod
@@ -120,6 +128,12 @@ class ExecutionResultOut(ResponseModel):
     duration_seconds: float | None
     error_message: str | None
     output_location: str
+    failure_category: FailureCategory | None = None
+    retryable: bool | None = None
+    recovery: str | None = None
+    output_bytes: int | None = None
+    container: dict[str, Any] | None = Field(default=None, validation_alias="container_metadata")
+    placement_id: UUID | None = None
 
     @classmethod
     def from_model(cls, result: ExecutionResult) -> Self:
@@ -145,6 +159,7 @@ class TaskSummary(ResponseModel):
     status: TaskStatus
     status_reason: str | None
     assigned_node_id: UUID | None
+    priority: int
     created_at: UtcDatetime
     started_at: UtcDatetime | None
     completed_at: UtcDatetime | None
@@ -189,6 +204,7 @@ class TaskDetail(TaskSummary):
                 "status": task.status,
                 "status_reason": task.status_reason,
                 "assigned_node_id": task.assigned_node_id,
+                "priority": task.priority,
                 "created_at": task.created_at,
                 "started_at": task.started_at,
                 "completed_at": task.completed_at,
@@ -219,12 +235,52 @@ class TaskStartedResponse(ResponseModel):
     status: TaskStatus
 
 
+class ContainerReport(RequestModel):
+    """What the agent's container runtime knew about the execution; stored as reported (bounded)."""
+
+    runtime: Annotated[str, StringConstraints(min_length=1, max_length=32)] = "docker"
+    container_id: Annotated[str, StringConstraints(max_length=128)] | None = None
+    image: Annotated[str, StringConstraints(max_length=255)] | None = None
+    image_id: Annotated[str, StringConstraints(max_length=128)] | None = None
+    oom_killed: Flag = False
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    pull_seconds: Annotated[Number, Field(ge=0, le=86_400)] | None = None
+    start_seconds: Annotated[Number, Field(ge=0, le=86_400)] | None = None
+    peak_memory_mib: Annotated[Number, Field(ge=0, le=16_777_216)] | None = None
+    limits: Annotated[dict[str, str | int | float | bool | None], Field(max_length=16)] = Field(
+        default_factory=dict
+    )
+    lifecycle: Annotated[list[dict[str, str]], Field(max_length=32)] = Field(default_factory=list)
+
+    @field_validator("limits")
+    @classmethod
+    def _limits(cls, value: dict[str, Any]) -> dict[str, Any]:
+        for key, item in value.items():
+            if len(key) > 64 or (isinstance(item, str) and len(item) > 128):
+                raise ValueError("limit names and values must be short")
+        return value
+
+    @field_validator("lifecycle")
+    @classmethod
+    def _lifecycle(cls, value: list[dict[str, str]]) -> list[dict[str, str]]:
+        for entry in value:
+            if len(entry) > 3 or any(len(k) > 32 or len(v) > 256 for k, v in entry.items()):
+                raise ValueError("lifecycle entries must be small")
+        return value
+
+
 class TaskResultRequest(RequestModel):
     attempt: Annotated[Integer, Field(ge=1)]
     termination_reason: TerminationReason
     exit_code: Annotated[Integer, Field(ge=-2147483648, le=2147483647)] | None = None
     duration_seconds: Annotated[Number, Field(ge=0, le=999999999.999)] | None = None
     error_message: Annotated[str, StringConstraints(max_length=2048)] | None = None
+    failure_category: FailureCategory | None = None
+    retryable: Flag | None = None
+    recovery: Annotated[str, StringConstraints(max_length=512)] | None = None
+    output_bytes: Annotated[Integer, Field(ge=0, le=2**62)] | None = None
+    container: ContainerReport | None = None
 
     @property
     def duration_seconds_db(self) -> Decimal | None:

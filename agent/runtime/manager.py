@@ -19,8 +19,9 @@ from nexora_agent.communication.models import (
 )
 from nexora_agent.config.settings import AgentSettings
 from nexora_agent.exceptions import AgentError, ExecutionFailure, TaskValidationFailure
-from nexora_agent.execution.context import ExecutionContext
+from nexora_agent.execution.context import ExecutionContext, ResourceLimits
 from nexora_agent.execution.engine import ExecutionEngine
+from nexora_agent.execution.execution_event import ExecutionEvent, ExecutionEventLog
 from nexora_agent.execution.processes import is_same_process, kill_process_tree
 from nexora_agent.execution.result import (
     ExecutionResult,
@@ -96,6 +97,10 @@ class RuntimeManager:
 
     async def start(self) -> None:
         await self._reap_orphans()
+        removed = await self._engine.recover()
+        if removed:
+            _log.warning("runtime.engine_orphans_removed", count=removed)
+        await self._engine.open()
         restored_logs = self._streamer.restore()
         restored_reports = self._reporter.restore()
         if restored_logs or restored_reports:
@@ -123,6 +128,7 @@ class RuntimeManager:
                 await asyncio.wait(pending, timeout=self._settings.kill_grace_seconds + 5)
         await self._streamer.stop(self._settings.log_final_flush_timeout)
         await self._reporter.stop(self._settings.shutdown_grace_seconds)
+        await self._engine.close()
         if self._reregistering is not None and not self._reregistering.done():
             self._reregistering.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -196,6 +202,7 @@ class RuntimeManager:
         }
         if self._extra_health is not None:
             report.update(self._extra_health())
+        report.update(self._engine.health())
         return report
 
     # -- dispatcher (TaskDispatcher) ---------------------------------------------------------
@@ -234,8 +241,7 @@ class RuntimeManager:
                 error_message=result.error_message,
             ),
         )
-        self._metrics.increment("task_execution_count")
-        self._metrics.increment("task_failure_count")
+        self._metrics.record_execution(success=False, timed_out=False, duration_seconds=None)
 
     async def stop_tasks(self, orders: list[StopOrder]) -> None:
         for order in orders:
@@ -300,6 +306,7 @@ class RuntimeManager:
         spec = task.spec
         bind_task(str(spec.task_id), spec.attempt)
         sink = self._streamer.sink_for(spec.task_id, spec.attempt)
+        events = ExecutionEventLog(lambda event: _forward_event(sink, event))
         context = ExecutionContext(
             task_id=spec.task_id,
             attempt=spec.attempt,
@@ -308,12 +315,18 @@ class RuntimeManager:
             timeout_seconds=float(spec.timeout_seconds),
             working_dir=self._settings.state_dir / "work" / f"{spec.task_id}-{spec.attempt}",
             output=sink,
+            image=spec.image,
+            node_id=self._identity.node_id,
+            limits=ResourceLimits(spec.cpu_cores, spec.memory_mib, spec.gpu),
+            events=events,
         )
         try:
             execution = await self._engine.start(context)
         except ExecutionFailure as failure:
             sink.system(LogLevel.ERROR, failure.message)
-            await self._finish(task, ExecutionResult.start_failure(failure.message), sink)
+            await self._finish(
+                task, failure.result or ExecutionResult.start_failure(failure.message), sink
+            )
             return
         except Exception as error:
             _log.exception("task.start_crashed")
@@ -355,9 +368,11 @@ class RuntimeManager:
             self._registry.remove(spec.task_id, spec.attempt)
             self._sync_state()
             return
-        self._metrics.increment("task_execution_count")
-        if not result.success:
-            self._metrics.increment("task_failure_count")
+        self._metrics.record_execution(
+            success=result.success,
+            timed_out=result.termination_reason is TerminationReason.TIMEOUT,
+            duration_seconds=result.duration_seconds,
+        )
         _log.info(
             "task.finished",
             reason=result.termination_reason.value,
@@ -438,14 +453,27 @@ class RuntimeManager:
             self._store.save()
 
 
+def _forward_event(sink: TaskLogSink, event: ExecutionEvent) -> None:
+    """The platform's own account of the execution goes to the task's log, on the system stream."""
+    sink.system(event.level, f"[{event.kind.value}] {event.message}")
+
+
 def _result_request(spec: TaskSpec, result: ExecutionResult) -> ResultRequest:
     message = result.error_message
     if message is None and not result.success and result.exit_code is not None:
         message = f"the command exited with code {result.exit_code}"
+    failure = result.failure or {}
     return ResultRequest(
         attempt=spec.attempt,
         termination_reason=result.termination_reason,
         exit_code=result.exit_code,
         duration_seconds=result.duration_seconds,
         error_message=clip_message(message) if message else None,
+        failure_category=failure.get("category"),
+        retryable=failure.get("retryable"),
+        recovery=clip_message(failure["recommendation"], 512)
+        if failure.get("recommendation")
+        else None,
+        output_bytes=result.output_bytes or None,
+        container=result.container,
     )

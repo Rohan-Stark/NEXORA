@@ -20,6 +20,7 @@ from nexora_coordinator.dependencies.container import Container
 from nexora_coordinator.events.bus import EventPublisher, log_event
 from nexora_coordinator.events.types import DomainEvent, TaskCreated
 from nexora_coordinator.repositories.live_state import LiveStateRepository
+from nexora_coordinator.services.cluster_summary import ClusterSummaryService
 from nexora_coordinator.services.cluster_view import ClusterViewService
 from nexora_coordinator.services.health_service import HealthService
 from nexora_coordinator.services.heartbeat_service import HeartbeatService
@@ -45,10 +46,14 @@ OPENAPI_TAGS = [
     {"name": "nodes", "description": "Node registration, heartbeats and cluster state."},
     {"name": "tasks", "description": "Task submission, agent reports and logs."},
     {"name": "scheduler", "description": "Placement decisions, explanations, history and metrics."},
+    {"name": "cluster", "description": "Aggregated cluster state for the operations console."},
     {"name": "health", "description": "Liveness and readiness."},
 ]
 
 _log = get_logger(__name__)
+SCHEMA_REVISION = (
+    "0004"  # the Alembic head this code needs; a unit test compares it with the scripts
+)
 
 
 def build_container(settings: Settings, clock: Clock) -> Container:
@@ -83,7 +88,7 @@ def build_container(settings: Settings, clock: Clock) -> Container:
     async def check_postgres() -> None:
         async with engine.connect() as connection:
             revision = await connection.scalar(sa.text("SELECT version_num FROM alembic_version"))
-            if revision != "0002":
+            if revision != SCHEMA_REVISION:
                 raise RuntimeError("Coordinator schema revision does not match the application")
 
     health.register("postgres", check_postgres)
@@ -104,6 +109,7 @@ def build_container(settings: Settings, clock: Clock) -> Container:
         health=health,
         sweeper=sweeper,
         scheduler=scheduler,
+        cluster_summary=ClusterSummaryService(uow_factory, heartbeats, settings, clock),
     )
 
 

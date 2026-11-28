@@ -25,7 +25,8 @@ package-dir = {nexora_agent = "."}
 packages = [
   "nexora_agent", "nexora_agent.app", "nexora_agent.collectors",
   "nexora_agent.communication", "nexora_agent.config", "nexora_agent.exceptions",
-  "nexora_agent.execution", "nexora_agent.heartbeat", "nexora_agent.logging",
+  "nexora_agent.execution", "nexora_agent.execution.docker",
+  "nexora_agent.execution.monitoring", "nexora_agent.heartbeat", "nexora_agent.logging",
   "nexora_agent.runtime", "nexora_agent.services", "nexora_agent.state",
 ]
 

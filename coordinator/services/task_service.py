@@ -83,7 +83,10 @@ class Reconciliation:
 
 
 def request_fingerprint(request: TaskCreateRequest) -> str:
-    canonical = json.dumps(request.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
+    body = request.model_dump(mode="json")
+    if body["priority"] == 0:
+        del body["priority"]  # keeps the fingerprint of requests stored before priority existed
+    canonical = json.dumps(body, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode()).hexdigest()
 
 
@@ -140,6 +143,7 @@ class TaskService:
             req_os_type=resources.os_type,
             timeout_seconds=request.timeout_seconds,
             max_attempts=request.max_attempts,
+            priority=request.priority,
             attempt=0,
             run_count=0,
             status=TaskStatus.CREATED,
@@ -522,6 +526,7 @@ class TaskService:
                 now=now,
                 node_id=node_id,
             )
+            placement = await uow.placement_history.latest_for_task(task.id)
             await uow.results.add(
                 ExecutionResult(
                     task_id=task.id,
@@ -533,6 +538,18 @@ class TaskService:
                     duration_seconds=request.duration_seconds_db,
                     error_message=request.error_message,
                     output_location=f"/tasks/{task.id}/logs",
+                    failure_category=request.failure_category,
+                    retryable=request.retryable,
+                    recovery=request.recovery,
+                    output_bytes=request.output_bytes,
+                    container_metadata=(
+                        request.container.model_dump(mode="json", exclude_none=True)
+                        if request.container is not None
+                        else None
+                    ),
+                    placement_id=placement.id
+                    if placement is not None and placement.node_id == node_id
+                    else None,
                     created_at=now,
                 )
             )
