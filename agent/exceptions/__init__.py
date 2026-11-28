@@ -1,0 +1,31 @@
+from nexora_agent.exceptions.errors import (
+    AgentAlreadyRunning,
+    AgentError,
+    ApiError,
+    AuthenticationRejected,
+    ConfigurationError,
+    CoordinatorUnavailable,
+    ExecutionFailure,
+    HeartbeatFailure,
+    LocalStoreError,
+    RegistrationFailure,
+    StateTransitionError,
+    TaskValidationFailure,
+    UnsupportedPlatform,
+)
+
+__all__ = [
+    "AgentAlreadyRunning",
+    "AgentError",
+    "ApiError",
+    "AuthenticationRejected",
+    "ConfigurationError",
+    "CoordinatorUnavailable",
+    "ExecutionFailure",
+    "HeartbeatFailure",
+    "LocalStoreError",
+    "RegistrationFailure",
+    "StateTransitionError",
+    "TaskValidationFailure",
+    "UnsupportedPlatform",
+]

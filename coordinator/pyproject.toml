@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nexora-coordinator"
+version = "0.1.0.dev0"
+description = "Nexora coordinator: control plane for the Nexora compute fabric"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn>=0.30",
+  "sqlalchemy[asyncio]>=2.0.30,<2.1",
+  "asyncpg>=0.29",
+  "alembic>=1.13",
+  "redis>=5.0",
+  "pydantic>=2.8",
+  "pydantic-settings>=2.4",
+  "structlog>=24.1",
+]
+
+[tool.setuptools]
+package-dir = {nexora_coordinator = "."}
+packages = [
+  "nexora_coordinator", "nexora_coordinator.app", "nexora_coordinator.api",
+  "nexora_coordinator.core", "nexora_coordinator.database", "nexora_coordinator.services",
+  "nexora_coordinator.repositories", "nexora_coordinator.schemas", "nexora_coordinator.domain",
+  "nexora_coordinator.events", "nexora_coordinator.middleware", "nexora_coordinator.dependencies",
+  "nexora_coordinator.services.scheduler", "nexora_coordinator.services.scheduler.filters",
+  "nexora_coordinator.services.scheduler.selectors",
+]
+
+[tool.setuptools.package-data]
+nexora_coordinator = ["py.typed"]

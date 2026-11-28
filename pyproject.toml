@@ -1,0 +1,49 @@
+# Tooling configuration only. Component packages declare their own dependencies
+# when they are introduced (see DECISIONS.md, DM-0002).
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["coordinator", "agent", "shared/src"]
+extend-exclude = ["coordinator/src", "tests/coordinator"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["nexora_coordinator", "nexora_agent"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "S", "ASYNC", "SIM", "PT", "RUF", "C4", "PL"]
+ignore = ["PLR0913", "PLR0917", "PLR2004", "E501", "N818"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "PLR2004", "ASYNC109", "ASYNC110", "ASYNC220", "PT011", "PT018"]
+"tests/unit/test_agent_execution.py" = ["S105", "S106"]
+"tests/unit/test_logger.py" = ["S106"]
+"tests/unit/test_helpers.py" = ["S105"]
+"coordinator/api/**" = ["B008"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+mypy_path = ["shared/src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/unit", "tests/integration", "tests/e2e"]
+pythonpath = ["tests", "benchmarks"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra --strict-markers --strict-config -m 'not integration and not e2e'"
+markers = [
+  "unit: no I/O beyond the process; fast",
+  "integration: uses real PostgreSQL / Redis / Docker from docker-compose",
+  "e2e: drives a full running Nexora stack",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["nexora_coordinator", "nexora_agent"]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+skip_covered = true

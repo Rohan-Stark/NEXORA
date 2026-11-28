@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nexora-agent"
+version = "0.1.0.dev0"
+description = "Nexora agent: worker-plane runtime installed on every node"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+dependencies = [
+  "httpx>=0.27",
+  "pydantic>=2.8",
+  "pydantic-settings>=2.4",
+  "structlog>=24.1",
+  "psutil>=6.0",
+  "docker>=7.1",
+]
+
+[project.scripts]
+nexora-agent = "nexora_agent.main:main"
+
+[tool.setuptools]
+package-dir = {nexora_agent = "."}
+packages = [
+  "nexora_agent", "nexora_agent.app", "nexora_agent.collectors",
+  "nexora_agent.communication", "nexora_agent.config", "nexora_agent.exceptions",
+  "nexora_agent.execution", "nexora_agent.heartbeat", "nexora_agent.logging",
+  "nexora_agent.runtime", "nexora_agent.services", "nexora_agent.state",
+]
+
+[tool.setuptools.package-data]
+nexora_agent = ["py.typed"]

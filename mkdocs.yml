@@ -1,0 +1,83 @@
+site_name: Nexora
+site_description: Distributed compute platform for Windows, Linux and macOS devices
+docs_dir: docs
+strict: true
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - content.code.copy
+    - search.suggest
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+
+nav: [
+    {Home: index.md},
+    {Coordinator: api/coordinator.md},
+    {Scheduler API: api/scheduler.md},
+    {Architecture: [
+        {Overview: architecture/overview.md},
+        {Domain model: architecture/domain-model.md},
+        {Database design: architecture/database-design.md},
+        {State machines: architecture/state-machines.md},
+        {System design: architecture/system-design.md},
+        {API contracts: architecture/api-contracts.md},
+        {Scheduler design: architecture/scheduler-design.md},
+        {Placement engine: architecture/placement-engine.md},
+        {Failover strategy: architecture/failover-strategy.md},
+        {Sequence diagrams: architecture/sequence-diagrams.md},
+        {Service boundaries: architecture/service-boundaries.md},
+        {Agent runtime: architecture/agent-runtime.md},
+        {Agent state machine: architecture/agent-state-machine.md},
+        {Scalability analysis: architecture/scalability-analysis.md},
+        {Reference study: architecture/reference-study.md}
+    ]},
+    {Organization: [
+        {Engineering organization: organization/engineering-organization.md},
+        {Collaboration workflow: organization/collaboration-workflow.md}
+    ]},
+    {Engineering: [
+        {Development workflow: engineering/development-workflow.md},
+        {Branching model: engineering/branching-model.md},
+        {Release model: engineering/release-model.md},
+        {Coding standards: engineering/coding-standards.md},
+        {Naming conventions: engineering/naming-conventions.md},
+        {Ownership rules: engineering/ownership.md}
+    ]},
+    {Testing: [
+        {Strategy: testing/strategy.md},
+        {Benchmarks: testing/benchmarks.md},
+        {Test specification: testing/test-specification.md},
+        {Acceptance criteria: testing/acceptance-criteria.md}
+    ]},
+    {Observability: observability/standards.md},
+    {Infrastructure: [
+        {Installation: infrastructure/installation.md},
+        {Local development: infrastructure/local-development.md}
+    ]},
+    {Product: [{MVP scope: product/mvp-scope.md}, {Roadmap: product/roadmap.md}]},
+    {Decisions: [
+        {Ledger: decisions/index.md},
+        {Phase 1 design summary: decisions/phase-1-summary.md},
+        {Process and template: adr/README.md}
+    ]},
+    {Changelog: changelog.md}
+]
