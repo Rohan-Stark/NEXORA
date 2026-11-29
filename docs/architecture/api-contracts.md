@@ -309,6 +309,7 @@ Auth: operator token. Optional header `Idempotency-Key`.
 | `required_resources` | `RequiredResources` | no | Defaults apply per field |
 | `timeout_seconds` | int | no, default 3600 | 1..86 400 |
 | `max_attempts` | int | no, default 1 | 1..5 |
+| `priority` | int | no, default 0 | 0..100; higher is scheduled first |
 
 **Response `201 Created`:** `TaskDetail` (status `queued`; `created` is never observable). A repeated
 request with the same `Idempotency-Key` and an identical body returns `200 OK` with the original task.

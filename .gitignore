@@ -38,3 +38,7 @@ site/
 !.vscode/extensions.json
 .DS_Store
 Thumbs.db
+
+# Local dev cluster (scripts/dev_cluster.py) and benchmark scratch
+.nexora-dev/
+benchmarks/reports/.coordinator-*.log

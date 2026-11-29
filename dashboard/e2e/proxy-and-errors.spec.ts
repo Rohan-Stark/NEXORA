@@ -33,6 +33,22 @@ test.describe("proxy and failure handling", () => {
     }
   });
 
+  test("cross-site style submissions are refused before they reach the coordinator", async ({ request }) => {
+    const body = JSON.stringify({ name: "csrf", image: "python:3.12-alpine" });
+    const plain = await request.post("/api/coordinator/tasks", { data: body, headers: { "content-type": "text/plain" } });
+    expect(plain.status()).toBe(415);
+    const foreign = await request.post("/api/coordinator/tasks", {
+      data: body,
+      headers: { "content-type": "application/json", origin: "https://evil.example" },
+    });
+    expect(foreign.status()).toBe(403);
+    expect((await foreign.json()).error.code).toBe("CROSS_SITE_REQUEST");
+    const crossSite = await request.post("/api/coordinator/tasks", {
+      data: body,
+      headers: { "content-type": "application/json", "sec-fetch-site": "cross-site" },
+    });
+    expect(crossSite.status()).toBe(403);
+  });
   test("a coordinator failure shows a meaningful error and recovers", async ({ page }) => {
     let failing = true;
     await page.route("**/api/coordinator/cluster/summary**", async (route) => {
@@ -40,7 +56,7 @@ test.describe("proxy and failure handling", () => {
         await route.fulfill({
           status: 503,
           contentType: "application/json",
-          body: JSON.stringify({ error: { code: "DEPENDENCY_UNAVAILABLE", message: "PostgreSQL is unavailable", details: [], correlation_id: "abc-123" } }),
+          body: JSON.stringify({ error: { code: "SERVICE_UNAVAILABLE", message: "PostgreSQL is unavailable", details: [], correlation_id: "abc-123" } }),
         });
       } else {
         await route.continue();

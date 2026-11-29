@@ -18,7 +18,7 @@ from nexora_coordinator.domain.enums import (
 from nexora_coordinator.domain.models import Node, Task
 from nexora_coordinator.services.heartbeat_service import HeartbeatService
 
-ALLOWED_BUCKET_MINUTES = (5, 10, 15, 30, 60, 180, 360)
+ALLOWED_BUCKET_MINUTES = (5, 10, 15, 30, 60, 180, 360, 1440)
 MAX_BUCKETS = 200
 RECOVERY_WINDOW_MINUTES = 30
 LIST_LIMIT = 20

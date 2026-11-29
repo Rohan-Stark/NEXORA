@@ -122,3 +122,66 @@ jobs:
       - run: python -m pip install ./coordinator ./agent -r infra/requirements/dev.txt
       # The ubuntu runner has Docker, so tests/e2e/test_docker_e2e.py runs against a real daemon here.
       - run: python -m pytest -m "integration or e2e" tests/integration/test_agent_integration.py tests/integration/test_agent_docker_execution.py tests/e2e
+
+  dashboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: dashboard
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:coverage
+      - run: npm run build
+
+  dashboard-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["127.0.0.1:5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 12
+      redis:
+        image: redis:7-alpine
+        ports: ["127.0.0.1:6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 12
+    env:
+      NEXORA_TEST_DATABASE_URL: postgresql+asyncpg://postgres@127.0.0.1:5432/postgres
+      NEXORA_TEST_REDIS_URL: redis://127.0.0.1:6379/14
+      E2E_PYTHON: python
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            coordinator/pyproject.toml
+            infra/requirements/dev.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      - run: python -m pip install ./coordinator -r infra/requirements/dev.txt
+      - run: npm ci
+        working-directory: dashboard
+      - run: npx playwright install --with-deps chromium
+        working-directory: dashboard
+      - run: npm run build
+        working-directory: dashboard
+        env:
+          NEXT_PUBLIC_REFRESH_INTERVAL_MS: "2000"
+      - run: npm run e2e
+        working-directory: dashboard

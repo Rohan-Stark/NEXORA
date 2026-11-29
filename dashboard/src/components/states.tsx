@@ -50,7 +50,7 @@ export function describeError(error: ApiError): { title: string; advice: string 
       return { title: "The coordinator is too slow to answer", advice: "It may be overloaded. The page retries automatically." };
     case "CONTRACT_MISMATCH":
       return { title: "Unexpected response from the coordinator", advice: "The dashboard and coordinator versions may not match." };
-    case "UNAUTHORIZED":
+    case "AUTHENTICATION_REQUIRED":
     case "INVALID_TOKEN":
       return { title: "The operator token was rejected", advice: "Check NEXORA_OPERATOR_TOKEN on the dashboard server." };
     default:

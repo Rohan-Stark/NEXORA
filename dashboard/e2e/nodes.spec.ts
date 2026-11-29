@@ -45,12 +45,12 @@ test.describe("nodes", () => {
     await expect(page.getByText("16", { exact: true }).first()).toBeVisible();
     await expect(page.getByRole("heading", { name: "Allocation" })).toBeVisible();
     await expect(page.getByRole("progressbar", { name: "CPU", exact: true })).toHaveAttribute("aria-valuenow", "55");
-    await expect(page.getByRole("img", { name: /Node utilisation history/ })).toBeVisible();
+    await expect(page.getByRole("figure", { name: /Node utilisation history/ })).toBeVisible();
     const tasks = page.getByRole("table", { name: "Tasks" });
     await expect(tasks.getByRole("link", { name: "e2e-gpu-train" })).toBeVisible();
     await expect(tasks.getByRole("link", { name: "e2e-running" })).toBeVisible();
     await page.getByLabel("History window").selectOption({ label: "Last 15 minutes" });
-    await expect(page.getByRole("img", { name: /Node utilisation history/ })).toBeVisible();
+    await expect(page.getByRole("figure", { name: /Node utilisation history/ })).toBeVisible();
   });
 
   test("an unknown node shows a not-found error with a retry", async ({ page }) => {

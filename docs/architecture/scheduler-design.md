@@ -42,8 +42,9 @@ Package layout (everything lives in `services/scheduler/`):
 ## Inputs
 
 Task requirement (`TaskRequirement`): `cpu_cores`, `memory_mib`, `gpu`, `gpu_model`, `os_type`, plus `tags`,
-`priority` and `estimated_runtime_seconds`. The last three are validated and carried in decisions but are not
-enforced: nodes report no tags and tasks have no priority column (DM-0037).
+`priority` and `estimated_runtime_seconds`. Task `priority` (0 to 100) orders the queue: the scheduler reads
+queued tasks by `priority DESC, created_at, id` (DM-0045). Tags and estimated runtime are validated and carried
+in decisions but not enforced: nodes report no tags (DM-0037).
 
 Node snapshot (`NodeSnapshot`): static facts (OS, cores, RAM, GPU, Docker), reservations from active tasks,
 measured load from the latest heartbeat (CPU, RAM, GPU percent), running and pending task counts, heartbeat
@@ -91,6 +92,7 @@ configurable through `NEXORA_SCHEDULER_WEIGHT_*` and normalised, so only ratios 
 ## Constraints and limitations
 
 - One GPU per node is exclusive to one task; fractional GPU is not modelled.
-- Tags, priority and estimated runtime are accepted but not enforced (DM-0037).
+- Tags and estimated runtime are accepted but not enforced (DM-0037). Priority orders the queue but never
+  preempts a running task and is not aged, so a steady stream of high-priority tasks can starve low ones (DM-0045).
 - Tasks run in Docker containers (Phase 5), so the container-runtime filter is on by default (DM-0044).
 - No preemption, no gang scheduling, no learned placement.

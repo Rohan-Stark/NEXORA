@@ -10,14 +10,14 @@ test.describe("scheduler", () => {
     await expect(page.getByRole("heading", { name: "Scoring weights" })).toBeVisible();
     await expect(page.getByText("Placements succeeded")).toBeVisible();
     await expect(page.getByText(/Insufficient cpu \d+/)).toBeVisible();
-    await expect(page.getByRole("img", { name: /Scheduler activity/ })).toBeVisible();
+    await expect(page.getByRole("figure", { name: /Scheduler activity/ })).toBeVisible();
   });
 
   test("lists placement history and filters by outcome", async ({ page }) => {
     await page.goto("/scheduler");
     const table = page.getByRole("table", { name: /Scheduler placement decisions/ });
     await expect(table.getByRole("link", { name: "e2e-gpu-train" })).toBeVisible();
-    await expect(table.getByRole("row", { name: /e2e-unschedulable/ }).getByText("Unschedulable", { exact: true })).toBeVisible();
+    await expect(table.getByRole("row", { name: /e2e-unschedulable/ }).locator('[data-status="unschedulable"]')).toBeVisible();
     await page.getByLabel("Outcome").selectOption("unschedulable");
     await expect(table.getByRole("link", { name: "e2e-gpu-train" })).toHaveCount(0);
     await expect(table.getByRole("link", { name: "e2e-unschedulable" })).toBeVisible();

@@ -8,3 +8,4 @@ test-results/
 .env.local
 *.tsbuildinfo
 next-env.d.ts
+e2e/.seed.json

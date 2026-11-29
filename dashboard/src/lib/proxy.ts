@@ -40,6 +40,36 @@ export function errorBody(code: string, message: string): string {
   return JSON.stringify({ error: { code, message, details: [], correlation_id: "dashboard-proxy" } });
 }
 
+/**
+ * The dashboard has no login, so a page on another site must not be able to make the operator's browser act through
+ * it. A state-changing request must be JSON (which forces a CORS preflight the dashboard never answers) and must not
+ * be marked cross-site by the browser or carry a foreign Origin.
+ */
+export function checkStateChangingRequest(request: Request): { status: number; code: string; message: string } | null {
+  const contentType = request.headers.get("content-type") ?? "";
+  if (!/^application\/json\s*(;|$)/i.test(contentType)) {
+    return { status: 415, code: "UNSUPPORTED_MEDIA_TYPE", message: "Requests with a body must be application/json." };
+  }
+  const site = request.headers.get("sec-fetch-site");
+  if (site !== null && site !== "same-origin" && site !== "none") {
+    return { status: 403, code: "CROSS_SITE_REQUEST", message: "Cross-site requests are not accepted." };
+  }
+  const origin = request.headers.get("origin");
+  const host = request.headers.get("host");
+  if (origin !== null && host !== null) {
+    let originHost = "";
+    try {
+      originHost = new URL(origin).host;
+    } catch {
+      originHost = "";
+    }
+    if (originHost !== host) {
+      return { status: 403, code: "CROSS_SITE_REQUEST", message: "Cross-site requests are not accepted." };
+    }
+  }
+  return null;
+}
+
 const FORWARDED_REQUEST_HEADERS = ["content-type", "idempotency-key", "accept", "x-request-id"];
 const FORWARDED_RESPONSE_HEADERS = ["content-type", "x-request-id", "x-correlation-id", "retry-after"];
 
@@ -76,7 +106,8 @@ export async function forward(
       headers: responseHeaders,
     });
   } catch (error) {
-    const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+    const name = typeof error === "object" && error !== null && "name" in error ? String((error as { name: unknown }).name) : "";
+    const timedOut = name === "TimeoutError" || name === "AbortError";
     return new Response(
       errorBody(
         timedOut ? "COORDINATOR_TIMEOUT" : "COORDINATOR_UNREACHABLE",

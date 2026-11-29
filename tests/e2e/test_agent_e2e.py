@@ -141,7 +141,8 @@ async def test_scenario_2_task_is_polled_executed_and_its_result_returned(
     await eventually(
         lambda: _node_online(live_coordinator, UUID(node["id"])), "the node to be online again"
     )
-    assert agent_process.stop() == 0
+    # In a thread: a blocking stop would freeze the in-process coordinator the agent's last heartbeat needs.
+    assert await asyncio.to_thread(agent_process.stop) == 0
 
 
 async def _finished_task(live: LiveCoordinator, task_id: UUID) -> dict[str, Any] | None:

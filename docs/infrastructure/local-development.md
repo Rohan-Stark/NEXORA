@@ -16,7 +16,7 @@ files.
 ## Adding application services
 
 The coordinator profile is available now; see [coordinator operations](../api/coordinator.md) for
-migration and startup order. The dashboard remains deferred. Application services use:
+migration and startup order. The dashboard runs outside Compose (see Dashboard below). Application services use:
 
 - Multi-stage Dockerfile, non-root user, `.dockerignore`.
 - `depends_on` with `condition: service_healthy` on PostgreSQL and Redis.
@@ -40,6 +40,10 @@ flowchart LR
 ```
 
 Single-machine development needs no Tailscale: everything is on `127.0.0.1`.
+
+## Dashboard
+
+With the coordinator running (its operator token is `NEXORA_AUTH_OPERATOR_TOKEN`), start the console from `dashboard/` with `NEXORA_COORDINATOR_URL` and `NEXORA_OPERATOR_TOKEN` set in `.env.local` (see `dashboard/README.md`). The token stays on the dashboard server; the browser only talks to the dashboard. See [Dashboard design](../architecture/dashboard-design.md).
 
 ## Build pipeline
 

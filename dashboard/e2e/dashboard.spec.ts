@@ -18,10 +18,10 @@ test.describe("dashboard", () => {
     for (const name of [/Node utilisation/, /Cluster capacity/, /Task execution/, /Task status/, /Scheduler activity/]) {
       await expect(page.getByRole("heading", { name })).toBeVisible();
     }
-    await expect(page.getByRole("img", { name: /CPU and memory utilisation per node/ })).toBeVisible();
-    await expect(page.getByRole("img", { name: /CPU and memory utilisation per node.*e2e-gamma: CPU 91%/ })).toBeVisible();
-    await expect(page.getByRole("img", { name: /Task status distribution.*success 2/ })).toBeVisible();
-    await expect(page.getByRole("img", { name: /Cluster capacity\. CPU: .* of 34 cores/ })).toBeVisible();
+    await expect(page.getByRole("figure", { name: /CPU and memory utilisation per node/ })).toBeVisible();
+    await expect(page.getByRole("figure", { name: /CPU and memory utilisation per node.*e2e-gamma: CPU 91%/ })).toBeVisible();
+    await expect(page.getByRole("figure", { name: /Task status distribution.*success 2/ })).toBeVisible();
+    await expect(page.getByRole("figure", { name: /Cluster capacity\. CPU: .* of 34 cores/ })).toBeVisible();
     await expect(page.locator("figure svg.recharts-surface")).not.toHaveCount(0);
   });
 
@@ -38,9 +38,9 @@ test.describe("dashboard", () => {
   test("the time window changes the activity buckets", async ({ page }) => {
     await page.goto("/dashboard");
     await page.getByLabel("Time window").selectOption({ label: "Last hour" });
-    await expect(page.getByRole("img", { name: /Task execution trend/ })).toBeVisible();
+    await expect(page.getByRole("figure", { name: /Task execution trend/ })).toBeVisible();
     await page.getByLabel("Time window").selectOption({ label: "Last 7 days" });
-    await expect(page.getByRole("img", { name: /Task execution trend/ })).toBeVisible();
+    await expect(page.getByRole("figure", { name: /Task execution trend/ })).toBeVisible();
   });
 
   test("navigation reaches every page", async ({ page }) => {

@@ -1,0 +1,46 @@
+{
+  "python": "3.12.16",
+  "machine": "Windows AMD64",
+  "results": [
+    {
+      "nodes": 10,
+      "iterations": 200,
+      "feasible": 9,
+      "mean_ms": 0.608,
+      "p50_ms": 0.585,
+      "p95_ms": 0.774,
+      "max_ms": 1.024,
+      "per_node_us": 60.83
+    },
+    {
+      "nodes": 50,
+      "iterations": 200,
+      "feasible": 43,
+      "mean_ms": 3.951,
+      "p50_ms": 3.192,
+      "p95_ms": 5.229,
+      "max_ms": 46.956,
+      "per_node_us": 79.02
+    },
+    {
+      "nodes": 100,
+      "iterations": 200,
+      "feasible": 89,
+      "mean_ms": 7.543,
+      "p50_ms": 5.801,
+      "p95_ms": 10.426,
+      "max_ms": 54.999,
+      "per_node_us": 75.43
+    },
+    {
+      "nodes": 500,
+      "iterations": 200,
+      "feasible": 449,
+      "mean_ms": 34.192,
+      "p50_ms": 29.119,
+      "p95_ms": 72.031,
+      "max_ms": 104.737,
+      "per_node_us": 68.38
+    }
+  ]
+}

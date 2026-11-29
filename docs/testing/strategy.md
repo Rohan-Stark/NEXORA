@@ -97,3 +97,14 @@ daemon's real behaviour:
 The first two levels run everywhere; the third needs a Docker host and registry access and is the only proof
 that the SDK calls do what Docker does. Every real-daemon test asserts that no `nexora.managed` container remains.
 
+## Dashboard tests (Phase 6)
+
+The console is tested at three levels (DM-0049):
+
+| Level | Tool | What it proves |
+|-------|------|----------------|
+| Unit and component | Vitest, Testing Library | Formatting, the proxy allow-list, the service layer against Mock Service Worker, form conversion, incremental log reading, every design-system component and state |
+| View integration | Vitest, Mock Service Worker | Each page renders contract-shaped data, sends the filters it claims to, and shows empty, loading and error states; coverage gate 80 % lines, 75 % branches |
+| End to end | Playwright, axe | The production build against a real coordinator, PostgreSQL and Redis, seeded through the public API; filters, forms, logs, explanations, failure handling, token confinement, accessibility and page-readiness budgets (dashboard 2 s, other pages 500 ms, median of five warm loads) |
+
+Mocking is confined to the browser-side error paths (a 503, a refused connection, a response that breaks the contract); every success path runs against the real coordinator.

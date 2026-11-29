@@ -20,6 +20,9 @@ ignore = ["PLR0913", "PLR0917", "PLR2004", "E501", "N818"]
 "tests/unit/test_logger.py" = ["S106"]
 "tests/unit/test_helpers.py" = ["S105"]
 "coordinator/api/**" = ["B008"]
+# Developer tooling: local subprocesses, asserts on invariants and generated SQL are fine here.
+"benchmarks/**" = ["S101", "S603", "S608", "ASYNC109", "ASYNC220", "ASYNC221", "PLC0415", "PLR0912", "PLR0915"]
+"scripts/**" = ["S101", "S603", "ASYNC109", "ASYNC220", "ASYNC221", "PLC0415", "PLR0912", "PLR0915"]
 
 [tool.mypy]
 python_version = "3.12"

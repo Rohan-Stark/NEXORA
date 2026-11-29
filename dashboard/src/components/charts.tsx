@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactElement, ReactNode } from "react";
+import { cloneElement, type ReactElement, type ReactNode } from "react";
 import {
   Area,
   AreaChart,
@@ -44,13 +44,12 @@ const TOOLTIP = {
 
 function Frame({ label, summary, height = 240, children }: { label: string; summary: string; height?: number; children: ReactNode }) {
   return (
-    <figure className="m-0">
-      <div role="img" aria-label={`${label}. ${summary}`} style={{ height }}>
+    <figure aria-label={`${label}. ${summary}`} className="m-0">
+      <div aria-hidden="true" style={{ height }}>
         <ResponsiveContainer width="100%" height="100%">
-          {children as ReactElement}
+          {cloneElement(children as ReactElement<{ accessibilityLayer?: boolean }>, { accessibilityLayer: false })}
         </ResponsiveContainer>
       </div>
-      <figcaption className="sr-only">{summary}</figcaption>
     </figure>
   );
 }
@@ -150,7 +149,7 @@ export function StatusDistributionChart({ tasks }: { tasks: ClusterSummary["task
   return (
     <Frame label="Task status distribution" summary={summary}>
       <PieChart>
-        <Pie data={data} dataKey="value" nameKey="name" innerRadius={50} outerRadius={85} paddingAngle={2}>
+        <Pie data={data} rootTabIndex={-1} dataKey="value" nameKey="name" innerRadius={50} outerRadius={85} paddingAngle={2}>
           {data.map((row) => (
             <Cell key={row.name} fill={STATUS_COLORS[row.name]} />
           ))}

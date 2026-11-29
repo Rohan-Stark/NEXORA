@@ -8,6 +8,37 @@ under Added, Changed, Removed or Fixed. Write "None." where a section has no ent
 
 ### Added
 
+- Phase 7 hardening, validation and packaging (no new product features): whole-system end-to-end scenarios under
+  `tests/e2e/` (node registration, heartbeat flow, scheduler flow, execution flow, failover flow, dashboard flow,
+  multi-node cluster, full workflow) and fault-injection tests (coordinator outage, Redis down, Docker unavailable,
+  network blackhole and reset) on a real coordinator, real PostgreSQL and Redis and real agent processes; a shared
+  `tests/cluster_support.py`. Decision DM-0050.
+- `benchmarks/`: load suites for registration (10 to 500 nodes), heartbeats (100 to 5 000), scheduling (100 to 5 000
+  tasks), execution (10, 25, 50 concurrent), dashboard reads and a mixed cluster, an in-process scheduler benchmark,
+  and generated reports with charts, bottleneck analysis and recommendations in `benchmarks/reports/`. Decision DM-0051.
+- `scripts/dev_cluster.py` starts a whole cluster on one machine (optionally with simulated Windows, Linux GPU and macOS
+  nodes) and `dashboard/scripts/capture-screenshots.mjs` captures the documentation screenshots. Decision DM-0053.
+- Docs: README rewrite, `docs/security-review.md`, `docs/architecture-review.md`, observability checklist, four runbooks
+  (node, coordinator, Redis, Docker), deployment, scheduler and dashboard chapters, the interview package (project
+  summary, architecture walkthrough, technical decisions, FAQ), the five-minute demo script and the final report.
+- Open-source packaging: LICENSE (MIT), CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, ROADMAP, issue templates.
+
+- Phase 6 operations console (`dashboard/`): Next.js 15, TypeScript, Tailwind, TanStack Query, Recharts. Pages
+  `/dashboard`, `/nodes`, `/nodes/[id]`, `/tasks`, `/tasks/[id]`, `/tasks/new`, `/logs`, `/scheduler`, `/health`,
+  all fed by the coordinator's real API (no mock data): summary cards, utilisation, capacity, execution trend,
+  status distribution and scheduler activity charts, node and task tables with filters, a task submission form,
+  live-tailing logs, scheduler history with per-decision explanations, and a health page. A same-origin proxy
+  adds the operator token on the server and allows only console operations. Design-system components, error
+  boundaries, empty, loading and error states, keyboard and screen-reader support. Decisions DM-0047 to DM-0049.
+- Coordinator support for the console: task `priority` (0 to 100; migration `0004`; the scheduler queue is now
+  `priority DESC, created_at`), `GET /cluster/summary`, `GET /scheduler/status`, and `task_name` on placement
+  history items. Decisions DM-0045, DM-0046.
+- Dashboard tests: Vitest and Testing Library unit tests, view-level integration tests against Mock Service
+  Worker (coverage above 99 % of lines), and Playwright end-to-end tests against a real coordinator seeded through
+  its API, including axe accessibility checks, error-path tests and page-readiness budgets.
+- Docs: dashboard design, UI information architecture, observability in the UI, Cluster API.
+
+
 - Phase 5 execution plane (`agent/execution/`): Docker container execution of assigned tasks with image
   management (allow-list, pull policy, retries), a hardened container policy (read-only root, non-root user,
   dropped capabilities, no network, memory/CPU/process/disk limits), live log capture with reconnect and
@@ -50,7 +81,15 @@ under Added, Changed, Removed or Fixed. Write "None." where a section has no ent
   test strategy, observability standards, local infrastructure (PostgreSQL and Redis via Docker Compose),
   CI workflow for documentation and Compose validation, and reference-repository study scripts.
 
+
 ### Changed
+
+- The dashboard proxy now refuses cross-site and non-JSON state-changing requests (`UNSUPPORTED_MEDIA_TYPE`,
+  `CROSS_SITE_REQUEST`), closing security finding S-01 (DM-0052).
+- `last_seen_at` in node responses is now the later of the stored value and the newest live heartbeat, because
+  the stored value is only refreshed every `liveness_persist_interval_seconds` (DM-0046).
+- The scheduler queue index is `(priority DESC, created_at, id)`; the readiness check expects schema revision
+  `0004`.
 
 - The agent runs tasks in Docker by default; `NEXORA_AGENT_EXECUTION_ENGINE=local` selects the old local
   process engine. The coordinator requires a container runtime for placement by default
@@ -75,6 +114,10 @@ under Added, Changed, Removed or Fixed. Write "None." where a section has no ent
 
 None.
 
-### Fixed
+##`tests/e2e/test_agent_e2e.py` stopped the agent with a blocking call that froze the in-process coordinator, which
+  could make the agent's last heartbeat time out on a slow machine; the stop now runs in a thread.
+- # Fixed
 
-None.
+- The readiness check hard-coded schema revision `0002` and so reported the coordinator unready once migration
+  `0003` was applied; it now uses a `SCHEMA_REVISION` constant that a unit test compares with the Alembic head.
+

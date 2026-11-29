@@ -27,3 +27,5 @@
 
 | R-14 | The Docker daemon is root on the node; whoever controls the agent's Docker access controls the node | Medium | High | Containers never get the socket or host mounts; allow-listed images; run the agent under a dedicated account; consider a sandboxed runtime for untrusted tasks | Platform Engineer |
 | R-15 | Real-Docker behaviour is unverified (KI-11) | High | Medium | Run the Docker e2e suite on a Docker host before relying on Phase 5; add it to CI | QA Lead |
+| R-16 | An unauthenticated dashboard exposes operator actions (submit tasks) to anyone who can reach it | Medium | High | Bind to a trusted network; the proxy allow-lists operations and keeps the token server-side; operator login is the next step | Frontend Lead |
+| R-17 | The dashboard's strict response schemas reject a coordinator that adds values the UI does not know | Medium | Low | Contract-mismatch errors name the field; generate schemas from OpenAPI later | Frontend Lead |

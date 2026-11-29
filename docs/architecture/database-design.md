@@ -189,6 +189,7 @@ docs).
 | `req_os_type` | text | yes | | null or in (`windows`,`linux`,`macos`) |
 | `timeout_seconds` | integer | no | | 1 to 86 400 |
 | `max_attempts` | smallint | no | `1` | 1 to 5 |
+| `priority` | smallint | no | `0` | 0 to 100, higher is scheduled first (`ck_tasks_priority`, revision `0004`) |
 | `attempt` | smallint | no | `0` | `>= 0` |
 | `run_count` | smallint | no | `0` | `0 <= run_count <= attempt` |
 | `status` | text | no | `'created'` | in (`created`,`queued`,`assigned`,`running`,`success`,`failed`) |
@@ -218,7 +219,7 @@ State-consistency check constraints:
 
 | Index | Definition | Purpose |
 |-------|------------|---------|
-| `ix_tasks_queue` | (`created_at`, `id`) where `status IN ('created','queued')` | Scheduler FIFO scan |
+| `ix_tasks_queue` | (`priority` DESC, `created_at`, `id`) where `status IN ('created','queued')` | Scheduler queue scan: priority first, then FIFO (revision `0004`) |
 | `ix_tasks_active_node` | (`assigned_node_id`) where `status IN ('assigned','running')` | Reserved-resource sums, node-loss handling |
 | `ix_tasks_active_changed` | (`status_changed_at`) where `status IN ('assigned','running')` | Assignment-timeout and run-timeout sweeps |
 | `ix_tasks_scope_created` | (`owner_scope`, `created_at` DESC, `id` DESC) | Keyset-paginated listing |

@@ -1,0 +1,84 @@
+{
+  "suite": "cluster",
+  "duration_seconds": 60,
+  "fleet": 200,
+  "heartbeat_period_seconds": 2.0,
+  "submit_rate_per_second": 10.0,
+  "dashboard_pollers": 5,
+  "heartbeats": {
+    "requests": 3340,
+    "success_rate": 1.0,
+    "failures": 0,
+    "throughput_rps": 52.6,
+    "mean_ms": 2022.98,
+    "p50_ms": 1409.09,
+    "p95_ms": 6002.9,
+    "p99_ms": 8992.45,
+    "max_ms": 23681.31,
+    "wall_seconds": 63.54
+  },
+  "submissions": {
+    "requests": 30,
+    "success_rate": 1.0,
+    "failures": 0,
+    "throughput_rps": 0.5,
+    "mean_ms": 2024.11,
+    "p50_ms": 1214.43,
+    "p95_ms": 5415.32,
+    "p99_ms": 7334.97,
+    "max_ms": 7334.97,
+    "wall_seconds": 63.54
+  },
+  "polling": {
+    "summary": {
+      "requests": 44,
+      "success_rate": 1.0,
+      "failures": 0,
+      "throughput_rps": 0.7,
+      "mean_ms": 2515.15,
+      "p50_ms": 1775.09,
+      "p95_ms": 7069.3,
+      "p99_ms": 8738.21,
+      "max_ms": 8738.21,
+      "wall_seconds": 63.54
+    },
+    "nodes": {
+      "requests": 44,
+      "success_rate": 1.0,
+      "failures": 0,
+      "throughput_rps": 0.7,
+      "mean_ms": 1789.44,
+      "p50_ms": 1232.0,
+      "p95_ms": 5430.0,
+      "p99_ms": 7311.26,
+      "max_ms": 7311.26,
+      "wall_seconds": 63.54
+    },
+    "tasks": {
+      "requests": 44,
+      "success_rate": 1.0,
+      "failures": 0,
+      "throughput_rps": 0.7,
+      "mean_ms": 1632.89,
+      "p50_ms": 960.75,
+      "p95_ms": 6006.03,
+      "p99_ms": 7877.73,
+      "max_ms": 7877.73,
+      "wall_seconds": 63.54
+    }
+  },
+  "tasks_total": 30,
+  "queue_backlog_at_end": 0,
+  "coordinator_cpu_percent": 62.1,
+  "coordinator_rss_mib": 113.7,
+  "environment": {
+    "os": "Windows 2025Server (AMD64)",
+    "python": "3.12.16",
+    "cpu_logical": 4,
+    "cpu_physical": 4,
+    "ram_total_gib": 4.0,
+    "ram_available_gib_at_start": 0.21,
+    "note": "load generator and coordinator share this machine"
+  },
+  "quick": false
+}

@@ -1,5 +1,19 @@
 # Completed work
 
+## Phase 6: Dashboard and operations console (2026-11-28)
+
+Delivered `dashboard/` (Next.js 15): nine pages fed only by the coordinator's API, a same-origin proxy that
+keeps the operator token on the server and allow-lists console operations, Zod-validated Axios service layer,
+TanStack Query polling, a design system (cards, tables, badges, bars, charts, loading, empty and error
+states), accessibility checks, and tests (184 Vitest tests at over 99 % line coverage; Playwright against a real
+coordinator seeded through its API, with axe and performance budgets). Coordinator additions: task `priority`
+(migration `0004`, queue order), `GET /cluster/summary`, `GET /scheduler/status`, `task_name` in placement
+history, live-heartbeat `last_seen_at`. Decisions DM-0045 to DM-0049; docs `dashboard-design`,
+`ui-information-architecture`, `observability-ui`, `docs/api/cluster.md`; CI jobs `dashboard` and
+`dashboard-e2e`. Bugs found by the tests and fixed: stale-node detection read the PostgreSQL `last_seen_at`
+(persisted every 30 s) instead of live heartbeats; chart internals were focusable inside an `aria-hidden` frame;
+badge colours failed WCAG contrast; the task name filter is an exact match (the label now says so).
+
 ## Phase 3: Agent runtime (2026-11-28)
 
 Delivered `agent/` (package `nexora_agent`): settings, state machine with generated docs, collectors,

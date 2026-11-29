@@ -28,4 +28,6 @@ control plane from the future agents and scheduler below. See `docs/api/coordina
   health endpoint (DM-0027), JSON local state (DM-0028), ordered outbox and retry (DM-0029), collector
   statuses (DM-0031).
 - **Shared code:** only through `shared/`; components do not import each other.
-- **Still open:** metrics storage, agent packaging, dashboard IA, frontend browser testing.
+- **Still open:** metrics storage, agent packaging.
+- **Dashboard (Phase 6):** Next.js 15 App Router; browser -> same-origin proxy (adds the operator token on the
+  server, allow-list) -> coordinator; Zod-validated Axios service, TanStack Query polling; DM-0047 to DM-0049.

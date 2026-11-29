@@ -1,0 +1,101 @@
+{
+  "suite": "execution",
+  "engine": "local",
+  "note": "tasks ran as local processes: this machine has no Docker. 'placement_to_start' is the assignment-delivery plus process-start latency, the local analogue of container startup.",
+  "results": [
+    {
+      "concurrent_tasks": 10,
+      "agents": 2,
+      "task_seconds": 4,
+      "submit": {
+        "requests": 10,
+        "success_rate": 1.0,
+        "failures": 0,
+        "throughput_rps": 18.5,
+        "mean_ms": 287.0,
+        "p50_ms": 168.73,
+        "p95_ms": 526.6,
+        "p99_ms": 526.6,
+        "max_ms": 526.6,
+        "wall_seconds": 0.54
+      },
+      "completed": true,
+      "succeeded": 10,
+      "failed": 0,
+      "success_rate": 1.0,
+      "peak_running": 10,
+      "makespan_seconds": 6.9,
+      "queue_to_placement_p50_ms": 647.6,
+      "placement_to_start_p50_ms": 606.0,
+      "placement_to_start_p95_ms": 975.3,
+      "run_duration_p50_seconds": 4.93,
+      "coordinator_rss_mib": 105.0
+    },
+    {
+      "concurrent_tasks": 25,
+      "agents": 2,
+      "task_seconds": 4,
+      "submit": {
+        "requests": 25,
+        "success_rate": 1.0,
+        "failures": 0,
+        "throughput_rps": 24.3,
+        "mean_ms": 859.84,
+        "p50_ms": 937.75,
+        "p95_ms": 1004.36,
+        "p99_ms": 1005.0,
+        "max_ms": 1005.0,
+        "wall_seconds": 1.03
+      },
+      "completed": true,
+      "succeeded": 25,
+      "failed": 0,
+      "success_rate": 1.0,
+      "peak_running": 25,
+      "makespan_seconds": 11.0,
+      "queue_to_placement_p50_ms": 1265.4,
+      "placement_to_start_p50_ms": 2348.2,
+      "placement_to_start_p95_ms": 2569.8,
+      "run_duration_p50_seconds": 5.6,
+      "coordinator_rss_mib": 108.9
+    },
+    {
+      "concurrent_tasks": 50,
+      "agents": 2,
+      "task_seconds": 4,
+      "submit": {
+        "requests": 50,
+        "success_rate": 1.0,
+        "failures": 0,
+        "throughput_rps": 33.2,
+        "mean_ms": 677.38,
+        "p50_ms": 666.77,
+        "p95_ms": 1217.5,
+        "p99_ms": 1280.12,
+        "max_ms": 1280.12,
+        "wall_seconds": 1.51
+      },
+      "completed": true,
+      "succeeded": 50,
+      "failed": 0,
+      "success_rate": 1.0,
+      "peak_running": 43,
+      "makespan_seconds": 16.4,
+      "queue_to_placement_p50_ms": 1579.3,
+      "placement_to_start_p50_ms": 9999.8,
+      "placement_to_start_p95_ms": 10998.1,
+      "run_duration_p50_seconds": 2.58,
+      "coordinator_rss_mib": 100.0
+    }
+  ],
+  "environment": {
+    "os": "Windows 2025Server (AMD64)",
+    "python": "3.12.16",
+    "cpu_logical": 4,
+    "cpu_physical": 4,
+    "ram_total_gib": 4.0,
+    "ram_available_gib_at_start": 0.21,
+    "note": "load generator and coordinator share this machine"
+  },
+  "quick": false
+}

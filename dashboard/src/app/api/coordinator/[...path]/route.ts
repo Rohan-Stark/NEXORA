@@ -1,4 +1,4 @@
-import { errorBody, forward, isAllowed, readProxyConfig } from "@/lib/proxy";
+import { checkStateChangingRequest, errorBody, forward, isAllowed, readProxyConfig } from "@/lib/proxy";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +12,10 @@ async function handle(request: Request, context: Context): Promise<Response> {
       status: 403,
       headers: json,
     });
+  }
+  if (request.method === "POST") {
+    const refusal = checkStateChangingRequest(request);
+    if (refusal) return new Response(errorBody(refusal.code, refusal.message), { status: refusal.status, headers: json });
   }
   const config = readProxyConfig();
   if (!config) {

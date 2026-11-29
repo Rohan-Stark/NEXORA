@@ -13,6 +13,14 @@ import httpx
 
 JOIN_TOKEN = "dmj_" + "j" * 40
 
+# Agents derive a node's identity from the operating system's machine id, so several agents on one computer
+# would be one node. Tests that need a fleet make each agent fall back to the id it generates in its state dir.
+SEPARATE_MACHINE = (
+    "import nexora_agent.collectors.system as system; "
+    "system.resolve_machine_id.__defaults__ = (lambda: None,); "
+    "from nexora_agent.main import main; raise SystemExit(main())"
+)
+
 
 def free_port() -> int:
     with socket.socket() as probe:
@@ -21,8 +29,16 @@ def free_port() -> int:
 
 
 class AgentProcess:
-    def __init__(self, url: str, tmp_path: Path, name: str = "e2e-node", **env: str) -> None:
+    def __init__(
+        self,
+        url: str,
+        tmp_path: Path,
+        name: str = "e2e-node",
+        separate_machine: bool = False,
+        **env: str,
+    ) -> None:
         self.url = url
+        self.separate_machine = separate_machine
         self.state_dir = tmp_path / "agent-state"
         self.log_path = tmp_path / "agent.log"
         self.health_port = free_port()
@@ -53,8 +69,10 @@ class AgentProcess:
         }
         flags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
         self._log = self.log_path.open("wb")
-        self._process = subprocess.Popen(
-            [sys.executable, "-m", "nexora_agent"],
+        self._process = subprocess.Popen(  # noqa: S603
+            [sys.executable, "-c", SEPARATE_MACHINE]
+            if self.separate_machine
+            else [sys.executable, "-m", "nexora_agent"],
             env=env,
             stdout=self._log,
             stderr=subprocess.STDOUT,

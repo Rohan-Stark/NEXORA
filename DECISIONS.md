@@ -656,6 +656,9 @@ execution only (DM-0025 to DM-0032). It does not authorize Docker execution, sch
 - **Tradeoffs:** Accepting unenforced fields may mislead callers; the API and design page say so.
 - **Future impact:** Node labels and a priority column are additive migrations.
 
+_Update (DM-0045): the priority column now exists and orders the queue. Tags and estimated runtime remain
+unenforced._
+
 ## DM-0038: Execution plane layout, engine selection and one Docker seam
 
 - **Date / status:** 2026-11-28 / Accepted. Refines DM-0025 and DM-0029.
@@ -755,3 +758,139 @@ execution only (DM-0025 to DM-0032). It does not authorize Docker execution, sch
   already forbids that). The minimum age delays removal of a true orphan by that long.
 - **Future impact:** Image pruning joins the sweep.
 
+## DM-0045: Task priority orders the scheduling queue
+
+- **Date / status:** 2026-11-28 / Accepted. Resolves the "no priority column" limitation recorded in DM-0037.
+- **Decision:** Tasks have a `priority` (0 to 100, default 0, higher first), settable at submission, stored in a
+  new `tasks.priority` column (migration `0004`) and returned in task summaries and details. The scheduler reads
+  queued tasks ordered by `priority DESC, created_at, id`, so equal priorities keep FIFO order. The queue index
+  became `(priority DESC, created_at, id)`. The idempotency fingerprint ignores a priority of 0, so existing
+  keys keep matching requests made before the field existed.
+- **Tradeoffs:** Strict priority can starve low-priority tasks while higher ones keep arriving. There is no
+  aging and no preemption: a running task is never displaced. Priority does not reserve capacity.
+- **Future impact:** Aging, per-owner quotas and preemption can be added without a schema change. Node labels
+  (tags) remain a separate, unbuilt feature.
+
+## DM-0046: One aggregated read for the operations console; staleness from live heartbeats
+
+- **Date / status:** 2026-11-28 / Accepted.
+- **Decision:** The dashboard needs counts, capacity, trends and recent events together and consistently, so the
+  coordinator serves them from `GET /cluster/summary` (aggregate SQL only, never row scans) and the scheduler's
+  last cycle from `GET /scheduler/status`; placement history items now carry `task_name`. Capacity is on a
+  reservation basis (what the scheduler sees): total, online, reserved and available. A node is "stale" when it
+  is not yet offline but its newest heartbeat is older than twice the heartbeat interval; the newest heartbeat
+  time comes from the live state in Redis, because PostgreSQL only records `last_seen_at` every
+  `liveness_persist_interval_seconds`. The node list and detail now report the later of the two as
+  `last_seen_at` for the same reason. Buckets are aligned to the epoch so charts do not shift between polls; a
+  window may not exceed 200 buckets.
+- **Tradeoffs:** The summary costs about a dozen small queries per call (measured p95 under 50 ms on a small
+  cluster); it is not cached. Scheduler status is per coordinator process (`loop_running` and the last cycle are
+  in memory), so with several coordinators the answer is that of the instance that served the request.
+- **Future impact:** A short cache or materialised counters if clusters grow to thousands of nodes; a shared
+  scheduler status through Redis if the coordinator is scaled out.
+
+## DM-0047: Dashboard architecture and the server-side token proxy
+
+- **Date / status:** 2026-11-28 / Accepted.
+- **Decision:** The dashboard is a Next.js 15 App Router application (`dashboard/`): route files are Server
+  Components that set metadata and pass route parameters to client views, which poll through TanStack Query. The
+  browser only talks to the dashboard's own origin. A route handler (`/api/coordinator/[...path]`) forwards
+  requests to the coordinator and adds the operator bearer token from server-side environment variables, so the
+  token never reaches the browser, a bundle or a cookie. The proxy is an allow-list, not a pass-through: reads
+  of `health`, `nodes`, `tasks`, `scheduler` and `cluster`, plus `POST /tasks` and `POST /scheduler/evaluate`.
+  Everything agent-facing (register, heartbeat, started, result, log ingestion), the OpenAPI document and path
+  traversal are refused with 403. Upstream failures become 502 or 504 with the coordinator's error envelope.
+  There is no authentication, RBAC or multi-tenancy (out of scope): anyone who can reach the dashboard acts as
+  the operator, so it must be bound to a trusted network.
+- **Tradeoffs:** One more hop (about 1 to 3 ms locally). Server components do not prefetch data: the data is
+  live and token-gated, polling is the contract, and a prefetch would add server load for a second of faster
+  first paint.
+- **Future impact:** Operator login replaces the shared token behind the same proxy; server-sent events can
+  replace polling on the same route.
+
+## DM-0048: Data layer: validated responses, polling, honest failure states
+
+- **Date / status:** 2026-11-28 / Accepted.
+- **Decision:** All HTTP goes through `services/api.ts` (Axios). Every response is parsed with a Zod schema that
+  mirrors the coordinator's, so contract drift surfaces as a `CONTRACT_MISMATCH` error in the UI instead of wrong
+  numbers. Errors are normalised to one `ApiError` (status, code, correlation id, retryable). TanStack Query
+  polls every `NEXT_PUBLIC_REFRESH_INTERVAL_MS` (default 5 s, minimum 1 s) and keeps the last good data on screen
+  above an error banner. Lists use keyset cursors with "Load more". Logs are read incrementally with `after_seq`
+  and restart when a newer attempt begins. `/health` answers 503 with a body that says which dependency is
+  down, which is treated as data. Nothing on screen is invented: empty clusters, empty histories and failed
+  requests each have their own state.
+- **Tradeoffs:** Polling re-reads loaded pages of long lists; the 200-entry page cap and the "Load more" button
+  bound the cost. A strict schema rejects a coordinator that adds an enum value before the dashboard knows it.
+- **Future impact:** Schemas can be generated from the OpenAPI document; polling can be replaced by streaming.
+
+## DM-0049: Frontend test strategy
+
+- **Date / status:** 2026-11-28 / Accepted. Answers the open question "browser-level frontend test tooling".
+- **Decision:** Vitest with Testing Library covers logic and components; the views are tested against Mock
+  Service Worker handlers that serve contract-shaped payloads, with coverage gated at 80 % lines and 75 %
+  branches (App Router entry files are excluded because they only compose tested views). Playwright runs the
+  production build against a real coordinator on a throwaway PostgreSQL database and a prefixed Redis keyspace,
+  seeded only through the public API (nodes register and heartbeat, tasks are placed by the real scheduler,
+  started, logged and finished with the calls an agent makes). Error paths intercept the network in the browser.
+  Accessibility is checked on every page with axe (serious and critical violations fail the build), and
+  page-readiness budgets are asserted as the median of five warm loads (dashboard 2 s, other pages 500 ms).
+- **Tradeoffs:** The Playwright suite needs PostgreSQL, Redis, Python and a Chromium download, and takes about
+  three minutes. Timings on a slow or memory-starved machine are noisy, so `E2E_PERF_FACTOR` can relax the
+  budgets there (the targets themselves stay 2 s and 500 ms).
+- **Future impact:** Firefox and WebKit projects, visual regression and a CI job with a larger seeded cluster.
+
+## DM-0050: Whole-system end-to-end harness and fault injection
+
+- **Date / status:** 2026-11-28 / Accepted. Extends DM-0007 and DM-0024.
+- **Decision:** The end-to-end scenarios (`tests/e2e/<scenario>/`) run a real coordinator (uvicorn in process, on the
+  system clock, with the real scheduler and liveness loops) against real PostgreSQL and Redis, with real agent
+  processes. `tests/cluster_support.py` provides the cluster fixture, heartbeat-only virtual nodes for GPU and
+  operating-system placement, and a TCP fault proxy (pass, blackhole, reset) for network faults. Several agents on one
+  computer share the operating system's machine id and would be one node, so test and rehearsal agents start through a
+  launcher that makes each fall back to a generated identity. Faults injected: coordinator outage, Redis unreachable,
+  Docker unreachable, agent crash, network blackhole and reset. Blocking agent calls run in a thread so they do not
+  freeze the in-process coordinator. Tasks use small resource requests because the scheduler is right to refuse a
+  task that does not fit a memory-starved host.
+- **Tradeoffs:** The suite takes about six minutes and needs PostgreSQL, Redis and Python only. Container behaviour is
+  not covered where no Docker daemon exists (those tests skip). Real-time waits make timing-sensitive assertions
+  depend on `eventually` helpers rather than fixed sleeps.
+- **Future impact:** Run the container end-to-end tests on a Docker runner in CI; add a soak scenario.
+
+## DM-0051: Benchmark method and reporting
+
+- **Date / status:** 2026-11-28 / Accepted.
+- **Decision:** System benchmarks (`benchmarks/system_benchmarks.py`) start a real coordinator subprocess against
+  real PostgreSQL and Redis and drive it over HTTP: registration, heartbeats, scheduling, execution, dashboard reads and
+  a mixed cluster load. Nodes in the first three are simulated (they speak the real protocol and run nothing);
+  execution uses real agents. CPU and memory are metered over the whole process tree because a Windows virtual-environment
+  launcher is a parent of the real interpreter. A generator (`benchmarks/report.py`) turns raw JSON into reports with
+  charts, and refuses to run unless a hand-written bottleneck and recommendation analysis exists for each suite.
+  The scheduler benchmark settings (batch 500, interval 0.5 s) are recorded in the results because they differ from the
+  defaults (batch 50, interval 2 s).
+- **Tradeoffs:** Results from a shared, memory-starved machine are lower bounds and comparable only with each other.
+  Analysis is written by hand and can drift from the data; every report states its limits.
+- **Future impact:** Re-run on a dedicated host; add a profiler step for the deep-backlog placement slowdown.
+
+## DM-0052: Dashboard proxy rejects cross-site state-changing requests
+
+- **Date / status:** 2026-11-28 / Accepted. Closes security finding S-01. Amends DM-0047.
+- **Decision:** The same-origin proxy adds the operator token to every request it forwards, so a cross-site page that
+  could make the browser POST to it would act with the operator's authority. A `POST` now requires a JSON content type
+  (a cross-site form cannot send one without a preflight), and is refused when `Sec-Fetch-Site` says `cross-site` or
+  `same-site`, or when an `Origin` header names a different host. Requests without browser headers (scripts, `curl`) are
+  allowed. The error codes are `UNSUPPORTED_MEDIA_TYPE` and `CROSS_SITE_REQUEST`.
+- **Tradeoffs:** Not a substitute for authentication: any local process can still call the dashboard. Origin checks
+  assume the dashboard is not reached through a proxy that rewrites `Host`.
+- **Future impact:** Operator sign-in (OIDC) makes this a second layer rather than the only one.
+
+## DM-0053: Rehearsal cluster launcher and open-source packaging
+
+- **Date / status:** 2026-11-28 / Accepted.
+- **Decision:** `scripts/dev_cluster.py` starts migrations, the coordinator, agents and the dashboard on one machine, and
+  can register simulated nodes (Windows, Linux with GPU, macOS) that rehearse tasks through the public API (started, a few
+  log lines, success) so the demonstration flow works without real hardware. Screenshots and the demo script state
+  when nodes are simulated. The repository is MIT licensed with a code of conduct, contributing guide, security policy,
+  issue and pull request templates, a roadmap, and lockstep SemVer (DM-0006) as the versioning strategy.
+- **Tradeoffs:** Simulated nodes can hide real-agent problems if mistaken for the real thing; hence the `sim-` names and the
+  disclosures.
+- **Future impact:** Packaged agent installers and a published container image for the coordinator.

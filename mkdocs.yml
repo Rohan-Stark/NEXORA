@@ -34,19 +34,26 @@ nav: [
     {Coordinator: api/coordinator.md},
     {Scheduler API: api/scheduler.md},
     {Execution API: api/execution.md},
+    {Cluster API: api/cluster.md},
     {Architecture: [
         {Overview: architecture/overview.md},
         {Domain model: architecture/domain-model.md},
         {Database design: architecture/database-design.md},
         {State machines: architecture/state-machines.md},
         {System design: architecture/system-design.md},
+        {Deployment: architecture/deployment.md},
         {API contracts: architecture/api-contracts.md},
+        {Scheduler: architecture/scheduler.md},
         {Scheduler design: architecture/scheduler-design.md},
         {Placement engine: architecture/placement-engine.md},
         {Failover strategy: architecture/failover-strategy.md},
         {Execution plane: architecture/execution-plane.md},
         {Container runtime: architecture/container-runtime.md},
         {Log streaming: architecture/log-streaming.md},
+        {Dashboard: architecture/dashboard.md},
+        {Dashboard design: architecture/dashboard-design.md},
+        {UI information architecture: architecture/ui-information-architecture.md},
+        {Observability in the UI: architecture/observability-ui.md},
         {Security model: architecture/security-model.md},
         {Sequence diagrams: architecture/sequence-diagrams.md},
         {Service boundaries: architecture/service-boundaries.md},
@@ -70,10 +77,30 @@ nav: [
     {Testing: [
         {Strategy: testing/strategy.md},
         {Benchmarks: testing/benchmarks.md},
+        {Benchmark reports: testing/benchmark-reports.md},
         {Test specification: testing/test-specification.md},
         {Acceptance criteria: testing/acceptance-criteria.md}
     ]},
-    {Observability: observability/standards.md},
+    {Observability: [
+        {Standards: observability/standards.md},
+        {Checklist: observability/checklist.md}
+    ]},
+    {Runbooks: [
+        {Node recovery: runbooks/node-recovery.md},
+        {Coordinator recovery: runbooks/coordinator-recovery.md},
+        {Redis recovery: runbooks/redis-recovery.md},
+        {Docker recovery: runbooks/docker-recovery.md}
+    ]},
+    {Interview package: [
+        {Project summary: interview/project-summary.md},
+        {Architecture walkthrough: interview/architecture-walkthrough.md},
+        {Technical decisions: interview/technical-decisions.md},
+        {Interview FAQ: interview/interview-faq.md}
+    ]},
+    {Demo script: demo/demo-script.md},
+    {Security review: security-review.md},
+    {Architecture review: architecture-review.md},
+    {Final report: final-report.md},
     {Infrastructure: [
         {Installation: infrastructure/installation.md},
         {Local development: infrastructure/local-development.md}

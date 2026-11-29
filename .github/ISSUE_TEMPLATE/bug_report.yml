@@ -1,0 +1,55 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Security vulnerabilities: do not file them here**, see SECURITY.md.
+  - type: input
+    id: version
+    attributes:
+      label: Nexora version
+      description: Output of `git rev-parse --short HEAD` or the release tag
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options: [Coordinator, Agent, Execution plane (Docker), Scheduler, Dashboard, Documentation, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS of the coordinator and of the affected nodes, Python and Node versions, Docker version, how you start Nexora (dev_cluster.py, compose, services)
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead?
+      description: Include the error message and the correlation id if the API returned one
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. ...\n2. ...\n3. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Coordinator and agent logs around the problem. Remove tokens and other secrets first.
+      render: text

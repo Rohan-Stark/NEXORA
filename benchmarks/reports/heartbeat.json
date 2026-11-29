@@ -1,0 +1,80 @@
+{
+  "suite": "heartbeat",
+  "fleet": 100,
+  "results": [
+    {
+      "heartbeats": 100,
+      "nodes_sending": 100,
+      "requests": 100,
+      "success_rate": 1.0,
+      "failures": 0,
+      "throughput_rps": 65.4,
+      "mean_ms": 844.03,
+      "p50_ms": 839.41,
+      "p95_ms": 1384.83,
+      "p99_ms": 1467.47,
+      "max_ms": 1479.14,
+      "wall_seconds": 1.53,
+      "coordinator_cpu_percent": 81.4,
+      "coordinator_rss_mib_before": 105.6,
+      "coordinator_rss_mib_after": 105.7
+    },
+    {
+      "heartbeats": 1000,
+      "nodes_sending": 100,
+      "requests": 1000,
+      "success_rate": 1.0,
+      "failures": 0,
+      "throughput_rps": 78.7,
+      "mean_ms": 1048.0,
+      "p50_ms": 718.28,
+      "p95_ms": 3303.03,
+      "p99_ms": 4761.54,
+      "max_ms": 8245.27,
+      "wall_seconds": 12.71,
+      "coordinator_cpu_percent": 76.3,
+      "coordinator_rss_mib_before": 105.7,
+      "coordinator_rss_mib_after": 105.6
+    },
+    {
+      "heartbeats": 5000,
+      "nodes_sending": 100,
+      "requests": 5000,
+      "success_rate": 1.0,
+      "failures": 0,
+      "throughput_rps": 70.2,
+      "mean_ms": 1329.63,
+      "p50_ms": 922.9,
+      "p95_ms": 3997.68,
+      "p99_ms": 6202.96,
+      "max_ms": 11252.61,
+      "wall_seconds": 71.24,
+      "coordinator_cpu_percent": 69.4,
+      "coordinator_rss_mib_before": 105.6,
+      "coordinator_rss_mib_after": 109.7
+    }
+  ],
+  "single_node_baseline": {
+    "requests": 100,
+    "success_rate": 1.0,
+    "failures": 0,
+    "throughput_rps": 46.1,
+    "mean_ms": 21.71,
+    "p50_ms": 20.82,
+    "p95_ms": 28.59,
+    "p99_ms": 34.56,
+    "max_ms": 40.12,
+    "wall_seconds": 2.17
+  },
+  "heartbeat_rows_persisted": 300,
+  "environment": {
+    "os": "Windows 2025Server (AMD64)",
+    "python": "3.12.16",
+    "cpu_logical": 4,
+    "cpu_physical": 4,
+    "ram_total_gib": 4.0,
+    "ram_available_gib_at_start": 0.15,
+    "note": "load generator and coordinator share this machine"
+  },
+  "quick": false
+}

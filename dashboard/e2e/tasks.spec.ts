@@ -25,10 +25,10 @@ test.describe("tasks", () => {
     await expect(table.getByRole("link", { name: "e2e-fails" })).toBeVisible();
     await expect(table.getByRole("link", { name: "e2e-gpu-train" })).toHaveCount(0);
     await page.getByRole("button", { name: "Clear filters" }).click();
-    await page.getByLabel("Name contains").fill("mac");
+    await page.getByLabel("Name (exact match)").fill("e2e-mac-build");
     await expect(table.getByRole("link", { name: "e2e-mac-build" })).toBeVisible();
     await expect(table.getByRole("link", { name: "e2e-fails" })).toHaveCount(0);
-    await page.getByLabel("Name contains").fill("no-such-task");
+    await page.getByLabel("Name (exact match)").fill("no-such-task");
     await expect(page.getByText("No task matches these filters.")).toBeVisible();
   });
 

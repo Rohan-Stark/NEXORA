@@ -45,8 +45,8 @@ export function TasksView() {
           </Select>
         </div>
         <div className="space-y-1">
-          <label htmlFor="task-name" className="text-xs text-muted-foreground">Name contains</label>
-          <Input id="task-name" value={name} maxLength={128} onChange={(event) => setName(event.target.value)} className="w-56" placeholder="e.g. nightly" />
+          <label htmlFor="task-name" className="text-xs text-muted-foreground">Name (exact match)</label>
+          <Input id="task-name" value={name} maxLength={128} onChange={(event) => setName(event.target.value)} className="w-56" placeholder="e.g. nightly-build" />
         </div>
         {filtered ? (
           <Button variant="ghost" size="sm" onClick={() => { setStatus(""); setName(""); }}>
