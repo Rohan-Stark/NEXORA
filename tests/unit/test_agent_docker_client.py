@@ -6,6 +6,7 @@ from unittest.mock import MagicMock
 import pytest
 from docker.errors import APIError, NotFound
 from docker.errors import ImageNotFound as SdkImageNotFound
+from docker.models.containers import RUN_CREATE_KWARGS, RUN_HOST_CONFIG_KWARGS
 from requests.exceptions import ConnectionError as RequestsConnectionError
 from requests.exceptions import ReadTimeout
 
@@ -288,6 +289,7 @@ async def test_a_gpu_task_gets_a_device_request_and_nothing_else_privileged() ->
     options = sdk.containers.create.call_args.kwargs
     assert options["device_requests"][0]["Capabilities"] == [["gpu"]]
     assert options["privileged"] is False
+    assert set(options) <= set(RUN_CREATE_KWARGS) | set(RUN_HOST_CONFIG_KWARGS)
 
 
 async def test_create_errors_are_mapped() -> None:

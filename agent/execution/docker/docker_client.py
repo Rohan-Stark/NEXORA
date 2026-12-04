@@ -353,7 +353,6 @@ class SdkDockerClient(DockerClient):
                 "detach": True,
                 "tty": False,
                 "stdin_open": False,
-                "stop_timeout": spec.stop_timeout_seconds,
                 "ulimits": [Ulimit(name="nofile", soft=spec.nofile_limit, hard=spec.nofile_limit)],
                 "log_config": LogConfig(
                     type=LogConfig.types.JSON,
