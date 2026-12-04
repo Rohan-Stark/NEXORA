@@ -12,7 +12,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-from nexora_agent.communication.discovery import DISCOVERY_PORT, discover_coordinators
+from nexora_agent.communication.discovery import (
+    DEFAULT_HTTP_PORT,
+    DISCOVERY_PORT,
+    discover_coordinators,
+)
 
 
 def _docker_ready() -> bool:
@@ -29,11 +33,13 @@ def _docker_ready() -> bool:
         return False
 
 
-def _pick_coordinator(explicit_url: str | None, port: int, timeout: float) -> str:
+def _pick_coordinator(
+    explicit_url: str | None, port: int, http_port: int, timeout: float
+) -> str:
     if explicit_url:
         return explicit_url.strip().rstrip("/")
-    print(f"Scanning local network for a Nexora coordinator (UDP port {port})...", flush=True)
-    matches = discover_coordinators(port=port, timeout=timeout)
+    print(f"Scanning local network for a Nexora coordinator (UDP {port} / HTTP {http_port})...", flush=True)
+    matches = discover_coordinators(port=port, http_port=http_port, timeout=timeout)
     if not matches:
         sys.exit(
             "No coordinator found on the local network. Pass --coordinator http://<host-ip>:8000 "
@@ -89,6 +95,12 @@ def main() -> int:
         help="UDP discovery port (default 8478).",
     )
     parser.add_argument(
+        "--http-port",
+        type=int,
+        default=DEFAULT_HTTP_PORT,
+        help="Coordinator HTTP port for subnet fallback scan (default 8000).",
+    )
+    parser.add_argument(
         "--timeout",
         type=float,
         default=2.0,
@@ -102,7 +114,9 @@ def main() -> int:
     if not token:
         sys.exit("A join token (--token dmj_...) is required.")
 
-    coordinator_url = _pick_coordinator(args.coordinator, args.discovery_port, args.timeout)
+    coordinator_url = _pick_coordinator(
+        args.coordinator, args.discovery_port, args.http_port, args.timeout
+    )
     engine = ("docker" if _docker_ready() else "local") if args.engine == "auto" else args.engine
     state_dir = Path.home() / ".nexora-agent" / args.name
 

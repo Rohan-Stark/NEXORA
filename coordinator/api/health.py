@@ -1,4 +1,5 @@
 import html
+import socket
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Request, Response
@@ -53,6 +54,7 @@ async def root(request: Request, container: ContainerDep) -> Response:
     return JSONResponse(
         {
             "service": "nexora-coordinator",
+            "hostname": socket.gethostname(),
             "status": report.status,
             "version": report.version,
             "docs": "/docs",
