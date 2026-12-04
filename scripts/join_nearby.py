@@ -6,13 +6,31 @@ Examples:
 """
 
 import argparse
+import importlib.util
 import os
 import socket
 import subprocess
 import sys
 from pathlib import Path
 
-from nexora_agent.communication.discovery import (
+_ROOT = Path(__file__).resolve().parents[1]
+if importlib.util.find_spec("nexora_agent") is None:
+    for candidate in (
+        _ROOT / ".venv" / "Scripts" / "python.exe",
+        _ROOT / ".venv" / "bin" / "python",
+    ):
+        if candidate.is_file() and Path(sys.executable).resolve() != candidate.resolve():
+            raise SystemExit(
+                subprocess.run([str(candidate), str(Path(__file__).resolve()), *sys.argv[1:]], check=False).returncode
+            )
+    sys.exit(
+        "nexora_agent is not installed in this Python environment.\n"
+        "Run these commands first:\n"
+        "  python -m venv .venv\n"
+        "  .\\.venv\\Scripts\\python.exe -m pip install -e ./agent"
+    )
+
+from nexora_agent.communication.discovery import (  # noqa: E402
     DEFAULT_HTTP_PORT,
     DISCOVERY_PORT,
     discover_coordinators,
