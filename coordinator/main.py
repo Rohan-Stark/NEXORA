@@ -11,6 +11,7 @@ from nexora_coordinator.api.router import router
 from nexora_coordinator.app.http import install_http_layer
 from nexora_coordinator.core.clock import Clock, SystemClock
 from nexora_coordinator.core.config import Settings, load_settings
+from nexora_coordinator.core.discovery import DiscoveryResponder
 from nexora_coordinator.core.logger import configure_logging, get_logger
 from nexora_coordinator.database.connection import create_engine
 from nexora_coordinator.database.redis_client import create_redis
@@ -126,6 +127,7 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
         stop = asyncio.Event()
         sweeper_task: asyncio.Task[None] | None = None
         scheduler_task: asyncio.Task[None] | None = None
+        discovery: DiscoveryResponder | None = None
         try:
             report = await container.health.report("ready")
             checks = report.checks or {}
@@ -142,10 +144,17 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
                 sweeper_task = asyncio.create_task(container.sweeper.run(stop))
             if settings.scheduler_enabled:
                 scheduler_task = asyncio.create_task(container.scheduler.run(stop))
+            if settings.discovery_enabled:
+                discovery = DiscoveryResponder(
+                    settings.discovery_port, settings.http_port, settings.api_version
+                )
+                await discovery.start()
             yield
         finally:
             stop.set()
             container.scheduler.wake()
+            if discovery is not None:
+                await discovery.stop()
             for background in (sweeper_task, scheduler_task):
                 if background is not None:
                     with contextlib.suppress(asyncio.CancelledError):

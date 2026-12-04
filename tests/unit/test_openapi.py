@@ -74,6 +74,12 @@ async def test_live_auth_and_validation_need_no_backing_services() -> None:
             )
             assert wrong_kind.status_code == 401
             assert wrong_kind.json()["error"]["code"] == "INVALID_TOKEN"
+            root_json = await client.get("/", headers={"Accept": "application/json"})
+            assert root_json.status_code == 200
+            assert root_json.json()["service"] == "nexora-coordinator"
+            root_html = await client.get("/", headers={"Accept": "text/html"})
+            assert root_html.status_code == 200
+            assert "Nexora Coordinator" in root_html.text
     finally:
         await services.redis.aclose()
         await services.engine.dispose()

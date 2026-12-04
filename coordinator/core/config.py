@@ -42,6 +42,8 @@ class Settings(DatabaseSettings):
     )
     http_host: str = "127.0.0.1"
     http_port: int = Field(default=8000, ge=1, le=65535)
+    discovery_enabled: bool = True
+    discovery_port: int = Field(default=8478, ge=1, le=65535)
 
     db_pool_size: int = Field(default=10, ge=1, le=100)
     db_max_overflow: int = Field(default=10, ge=0, le=100)

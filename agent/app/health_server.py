@@ -81,9 +81,12 @@ class HealthServer:
         if method != "GET":
             return 405, {"error": "method_not_allowed"}
         path = target.split("?", 1)[0]
-        if path == "/health":
+        if path in ("/", "/health"):
             report = self._health()
-            return (200 if report["status"] == "ok" else 503), report
+            status = 200 if report["status"] == "ok" else 503
+            if path == "/":
+                return status, {**report, "endpoints": ["/health", "/metrics"]}
+            return status, report
         if path == "/metrics":
             return 200, self._metrics()
         return 404, {"error": "not_found"}

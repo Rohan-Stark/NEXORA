@@ -543,6 +543,11 @@ async def test_the_health_endpoint_reports_state_metrics_and_refuses_everything_
             "retry_count",
         } <= set(metrics)
 
+        status, root = await http_request(port, "/")
+        assert status == 200
+        assert root["status"] == "ok"
+        assert root["endpoints"] == ["/health", "/metrics"]
+
         assert (await http_request(port, "/nope"))[0] == 404
         assert (await http_request(port, "/health", "POST"))[0] == 405
 

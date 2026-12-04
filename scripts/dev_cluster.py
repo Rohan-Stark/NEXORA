@@ -21,6 +21,7 @@ import os
 import re
 import secrets
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -262,18 +263,36 @@ async def main() -> None:
     parser.add_argument("--engine", choices=["docker", "local"], default="docker")
     parser.add_argument("--simulated-nodes", type=int, default=0)
     parser.add_argument("--no-dashboard", action="store_true")
+    parser.add_argument(
+        "--host",
+        default=os.environ.get("NEXORA_HTTP_HOST", "0.0.0.0"),  # noqa: S104
+        help="coordinator host",
+    )
     parser.add_argument("--port", type=int, default=8000, help="coordinator port")
+    parser.add_argument(
+        "--dashboard-host",
+        default=os.environ.get("NEXORA_DASHBOARD_HOST", "0.0.0.0"),  # noqa: S104
+        help="dashboard bind host",
+    )
     parser.add_argument("--dashboard-port", type=int, default=3000)
+    parser.add_argument(
+        "--require-docker",
+        action="store_true",
+        help="Reject nearby nodes that do not have Docker installed",
+    )
     args = parser.parse_args()
 
     env = {**os.environ, **load_env()}
+    require_container = (
+        "true"
+        if args.require_docker
+        else env.get("NEXORA_SCHEDULER_REQUIRE_CONTAINER_RUNTIME", "false")
+    )
     env.update(
         {
-            "NEXORA_HTTP_HOST": "127.0.0.1",
+            "NEXORA_HTTP_HOST": args.host,
             "NEXORA_HTTP_PORT": str(args.port),
-            "NEXORA_SCHEDULER_REQUIRE_CONTAINER_RUNTIME": "true"
-            if args.engine == "docker"
-            else "false",
+            "NEXORA_SCHEDULER_REQUIRE_CONTAINER_RUNTIME": require_container,
         }
     )
     await check_services(env)
@@ -297,11 +316,16 @@ async def main() -> None:
         for index in range(args.agents):
             state_dir = STATE / f"agent-{index + 1}"
             state_dir.mkdir(parents=True, exist_ok=True)
+            node_name = (
+                env.get("NEXORA_AGENT_NODE_NAME") or socket.gethostname()
+                if args.agents == 1
+                else f"dev-node-{index + 1}"
+            )
             agent_env = {
                 **env,
                 "NEXORA_AGENT_COORDINATOR_URL": coordinator_url,
                 "NEXORA_AGENT_JOIN_TOKEN": env["NEXORA_AUTH_JOIN_TOKEN"],
-                "NEXORA_AGENT_NODE_NAME": f"dev-node-{index + 1}",
+                "NEXORA_AGENT_NODE_NAME": node_name,
                 "NEXORA_AGENT_STATE_DIR": str(state_dir),
                 "NEXORA_AGENT_EXECUTION_ENGINE": args.engine,
                 "NEXORA_AGENT_HEALTH_PORT": str(8477 + index),
@@ -334,7 +358,7 @@ async def main() -> None:
                 children.append(
                     spawn(
                         "dashboard",
-                        [node, next_bin, mode, "-p", str(args.dashboard_port), "-H", "127.0.0.1"],
+                        [node, next_bin, mode, "-p", str(args.dashboard_port), "-H", args.dashboard_host],
                         dash_env,
                         dashboard,
                     )
