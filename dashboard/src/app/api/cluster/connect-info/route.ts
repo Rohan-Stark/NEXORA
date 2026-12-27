@@ -59,15 +59,27 @@ export async function GET(): Promise<Response> {
     ? process.env.NEXORA_AUTH_JOIN_TOKEN?.trim() || fileEnv.NEXORA_AUTH_JOIN_TOKEN?.trim() || null
     : null;
 
+  const configuredCoordinator = process.env.NEXORA_COORDINATOR_URL?.trim().replace(/\/+$/, "");
+  const configuredAppUrl = process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/+$/, "");
+  const isHostedCloud =
+    process.env.VERCEL === "1" ||
+    Boolean(configuredCoordinator && /^https:\/\//i.test(configuredCoordinator));
+
   const addresses = reachableAddresses();
-  const urls = addresses.map((item) => ({
-    name: item.name,
-    url: `http://${item.address}:${port}`,
-  }));
-  const joinPortalUrls = addresses.map((item) => ({
-    name: item.name,
-    url: `http://${item.address}:${dashboardPort}/join`,
-  }));
+  const urls =
+    isHostedCloud && configuredCoordinator
+      ? [{ name: "Cloud", url: configuredCoordinator }]
+      : addresses.map((item) => ({
+          name: item.name,
+          url: `http://${item.address}:${port}`,
+        }));
+  const joinPortalUrls =
+    isHostedCloud && configuredAppUrl
+      ? [{ name: "Cloud", url: `${configuredAppUrl}/join` }]
+      : addresses.map((item) => ({
+          name: item.name,
+          url: `http://${item.address}:${dashboardPort}/join`,
+        }));
 
   return Response.json(
     {

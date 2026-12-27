@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 import nexora_coordinator.domain.models  # noqa: F401 - registers the tables on Base.metadata
 from nexora_coordinator.core.config import DatabaseSettings
 from nexora_coordinator.database.base import Base
+from nexora_coordinator.database.connection import normalize_asyncpg_url
 
 config = context.config
 if config.config_file_name is not None:
@@ -39,7 +40,7 @@ def _run(connection: Connection) -> None:
 
 
 async def run_migrations_online() -> None:
-    engine = create_async_engine(_database_url(), poolclass=pool.NullPool)
+    engine = create_async_engine(normalize_asyncpg_url(_database_url()), poolclass=pool.NullPool)
     async with engine.connect() as connection:
         await connection.run_sync(_run)
     await engine.dispose()

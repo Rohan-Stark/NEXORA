@@ -1,0 +1,49 @@
+services:
+  - type: web
+    name: nexora-coordinator
+    runtime: docker
+    plan: free
+    dockerfilePath: ./coordinator/Dockerfile
+    dockerContext: ./coordinator
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NEXORA_APP_ENV
+        value: production
+      - key: NEXORA_LOG_LEVEL
+        value: INFO
+      - key: NEXORA_HTTP_HOST
+        value: 0.0.0.0
+      - key: NEXORA_HTTP_PORT
+        value: "10000"
+      - key: NEXORA_AUTO_MIGRATE
+        value: "true"
+      - key: NEXORA_DISCOVERY_ENABLED
+        value: "false"
+      - key: NEXORA_SCHEDULER_REQUIRE_CONTAINER_RUNTIME
+        value: "false"
+      - key: NEXORA_DEPENDENCY_CHECK_TIMEOUT_SECONDS
+        value: "10"
+      - key: NEXORA_AGENT_HEARTBEAT_INTERVAL_SECONDS
+        value: "15"
+      - key: NEXORA_LIVENESS_PERSIST_INTERVAL_SECONDS
+        value: "30"
+      - key: NEXORA_LIVENESS_OFFLINE_AFTER_SECONDS
+        value: "60"
+      - key: NEXORA_FAILOVER_HEARTBEAT_TIMEOUT_SECONDS
+        value: "60"
+      - key: NEXORA_SCHEDULER_INTERVAL_SECONDS
+        value: "10"
+      - key: NEXORA_SECRET_KEY
+        generateValue: true
+      # Set these in the Render dashboard (values must start with dmj_ / dmo_, min 32 chars):
+      - key: NEXORA_AUTH_JOIN_TOKEN
+        sync: false
+      - key: NEXORA_AUTH_OPERATOR_TOKEN
+        sync: false
+      # Neon connection string (use postgresql+asyncpg://... with ?sslmode=require):
+      - key: NEXORA_DATABASE_URL
+        sync: false
+      # Upstash Redis connection string (rediss://default:<password>@<host>:6379):
+      - key: NEXORA_REDIS_URL
+        sync: false
