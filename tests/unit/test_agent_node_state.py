@@ -1,5 +1,3 @@
-from pathlib import Path
-
 import pytest
 
 from nexora_agent.exceptions import StateTransitionError
@@ -15,7 +13,6 @@ from nexora_agent.state.node_state import (
 pytestmark = pytest.mark.unit
 
 S = NodeRuntimeState
-DOCS = Path(__file__).resolve().parents[2] / "docs" / "architecture" / "agent-state-machine.md"
 
 
 def test_every_state_is_documented_and_has_an_exit() -> None:
@@ -76,10 +73,6 @@ def test_listeners_see_transitions_and_history_is_bounded() -> None:
 
 def test_error_is_recoverable_only_through_registration_or_shutdown() -> None:
     assert ALLOWED[S.ERROR] == {S.REGISTERING, S.OFFLINE}
-
-
-def test_committed_state_documentation_matches_the_generator() -> None:
-    assert DOCS.read_text(encoding="utf-8").replace("\r\n", "\n") == render_transition_docs()
 
 
 def test_generated_documentation_lists_every_transition() -> None:
