@@ -12,6 +12,7 @@ from nexora_coordinator.database.types import EnumText, in_values
 from nexora_coordinator.domain.enums import (
     Arch,
     FailureCategory,
+    InviteStatus,
     LogLevel,
     LogStream,
     NodeStatus,
@@ -474,4 +475,67 @@ class SchedulerEvent(Base):
             postgresql_where=sa.text("event_type = 'failover_triggered' AND node_id IS NOT NULL"),
         ),
         sa.Index("ix_scheduler_events_occurred", "occurred_at"),
+    )
+
+
+class ConnectInvite(Base):
+    """Server-initiated invite allowing a friend's device to join without sharing the master join token."""
+
+    __tablename__ = "connect_invites"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        sa.Uuid, primary_key=True, default=uuid.uuid4, server_default=_UUID_DEFAULT
+    )
+    owner_scope: Mapped[str] = mapped_column(sa.Text, server_default="default", default="default")
+    code: Mapped[str] = mapped_column(sa.Text)
+    claim_token_hash: Mapped[str | None] = mapped_column(sa.Text)
+    target_name: Mapped[str | None] = mapped_column(sa.Text)
+    target_ip: Mapped[str | None] = mapped_column(INET)
+    message: Mapped[str | None] = mapped_column(sa.Text)
+    status: Mapped[InviteStatus] = mapped_column(
+        EnumText(InviteStatus), server_default="pending", default=InviteStatus.PENDING
+    )
+    accepted_node_id: Mapped[uuid.UUID | None] = mapped_column(
+        sa.ForeignKey("nodes.id", ondelete="SET NULL")
+    )
+    accepted_by_ip: Mapped[str | None] = mapped_column(INET)
+    accepted_by_hostname: Mapped[str | None] = mapped_column(sa.Text)
+    token_consumed: Mapped[bool] = mapped_column(
+        sa.Boolean, server_default=sa.false(), default=False
+    )
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), server_default=_NOW)
+    expires_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True))
+    responded_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), server_default=_NOW)
+
+    __table_args__ = (
+        sa.UniqueConstraint("code", name="uq_connect_invites_code"),
+        sa.UniqueConstraint("claim_token_hash", name="uq_connect_invites_claim_token_hash"),
+        sa.CheckConstraint(
+            "char_length(owner_scope) BETWEEN 1 AND 64", name="ck_connect_invites_owner_scope"
+        ),
+        sa.CheckConstraint("char_length(code) BETWEEN 4 AND 32", name="ck_connect_invites_code"),
+        sa.CheckConstraint(
+            "claim_token_hash IS NULL OR char_length(claim_token_hash) = 64",
+            name="ck_connect_invites_claim_token_hash",
+        ),
+        sa.CheckConstraint(
+            "target_name IS NULL OR char_length(target_name) <= 128",
+            name="ck_connect_invites_target_name",
+        ),
+        sa.CheckConstraint(
+            "message IS NULL OR char_length(message) <= 280",
+            name="ck_connect_invites_message",
+        ),
+        sa.CheckConstraint(
+            "accepted_by_hostname IS NULL OR char_length(accepted_by_hostname) <= 253",
+            name="ck_connect_invites_accepted_hostname",
+        ),
+        sa.CheckConstraint(in_values("status", InviteStatus), name="ck_connect_invites_status"),
+        sa.Index("ix_connect_invites_scope_created", "owner_scope", sa.text("created_at DESC")),
+        sa.Index(
+            "ix_connect_invites_pending_expires",
+            "expires_at",
+            postgresql_where=sa.text("status = 'pending'"),
+        ),
     )

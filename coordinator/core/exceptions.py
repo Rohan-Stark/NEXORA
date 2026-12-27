@@ -72,9 +72,23 @@ class ExplanationNotFound(NotFoundError):
         super().__init__("No placement decision has been recorded for this task")
 
 
+class InviteNotFound(NotFoundError):
+    code = "INVITE_NOT_FOUND"
+
+    def __init__(self) -> None:
+        super().__init__("Connect invite not found")
+
+
 class ConflictError(DomainError):
     status_code = 409
     code = "CONFLICT"
+
+
+class InviteExpired(ConflictError):
+    code = "INVITE_EXPIRED"
+
+    def __init__(self) -> None:
+        super().__init__("This connect invite has expired")
 
 
 class InvalidStateTransition(ConflictError):

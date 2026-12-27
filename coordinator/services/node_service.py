@@ -8,7 +8,7 @@ from nexora_coordinator.core.exceptions import InvalidToken, NodeNotFound
 from nexora_coordinator.core.pagination import decode_cursor, encode_cursor
 from nexora_coordinator.core.security import generate_node_token, hash_token
 from nexora_coordinator.database.unit_of_work import UnitOfWork, UnitOfWorkFactory
-from nexora_coordinator.domain.enums import NodeStatus, OsType
+from nexora_coordinator.domain.enums import InviteStatus, NodeStatus, OsType
 from nexora_coordinator.domain.models import Node
 from nexora_coordinator.domain.readmodels import Page
 from nexora_coordinator.domain.state_machine import ensure_node_transition
@@ -38,8 +38,19 @@ class NodeService:
         self._clock = clock
         self._active_count = active_count
 
-    async def register(self, request: NodeRegisterRequest, scope: str) -> RegistrationResult:
-        """Create the node, or re-register the same machine with a rotated token (DM-0014)."""
+    async def register(
+        self,
+        request: NodeRegisterRequest,
+        scope: str,
+        *,
+        invite_id: uuid.UUID | None = None,
+    ) -> RegistrationResult:
+        """Create the node, or re-register the same machine with a rotated token (DM-0014).
+
+        When ``invite_id`` is supplied, validating and consuming the single-use ``dmi_`` ticket
+        runs in the same transaction as the node upsert so a concurrent replay cannot create a
+        node or rotate an existing node's token.
+        """
         now = self._clock.now()
         token = generate_node_token()
         values = {
@@ -65,7 +76,21 @@ class NodeService:
             "updated_at": now,
         }
         async with self._uow_factory() as uow:
+            if invite_id is not None:
+                invite = await uow.invites.get(invite_id, for_update=True)
+                if (
+                    invite is None
+                    or invite.owner_scope != scope
+                    or invite.status is not InviteStatus.ACCEPTED
+                    or invite.token_consumed
+                    or invite.expires_at <= now
+                ):
+                    raise InvalidToken("This connect invite ticket has already been used")
             node, created = await uow.nodes.upsert_registration(values)
+            if invite_id is not None:
+                consumed = await uow.invites.consume_claim(invite_id, node.id, now)
+                if not consumed:
+                    raise InvalidToken("This connect invite ticket has already been used")
             if created:
                 uow.add_event(NodeRegistered(node.id, node.hostname, node.os_type.value))
             else:

@@ -25,6 +25,7 @@ from nexora_coordinator.services.cluster_summary import ClusterSummaryService
 from nexora_coordinator.services.cluster_view import ClusterViewService
 from nexora_coordinator.services.health_service import HealthService
 from nexora_coordinator.services.heartbeat_service import HeartbeatService
+from nexora_coordinator.services.invite_service import InviteService
 from nexora_coordinator.services.liveness import LivenessSweeper
 from nexora_coordinator.services.log_service import LogService
 from nexora_coordinator.services.node_service import NodeService
@@ -48,12 +49,13 @@ OPENAPI_TAGS = [
     {"name": "tasks", "description": "Task submission, agent reports and logs."},
     {"name": "scheduler", "description": "Placement decisions, explanations, history and metrics."},
     {"name": "cluster", "description": "Aggregated cluster state for the operations console."},
+    {"name": "invites", "description": "Server-initiated device connect invites and nearby waiting devices."},
     {"name": "health", "description": "Liveness and readiness."},
 ]
 
 _log = get_logger(__name__)
 SCHEMA_REVISION = (
-    "0004"  # the Alembic head this code needs; a unit test compares it with the scripts
+    "0005"  # the Alembic head this code needs; a unit test compares it with the scripts
 )
 
 
@@ -111,6 +113,7 @@ def build_container(settings: Settings, clock: Clock) -> Container:
         sweeper=sweeper,
         scheduler=scheduler,
         cluster_summary=ClusterSummaryService(uow_factory, heartbeats, settings, clock),
+        invites=InviteService(uow_factory, settings, clock),
     )
 
 

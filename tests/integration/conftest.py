@@ -17,8 +17,8 @@ from nexora_coordinator.core.config import Settings
 from nexora_coordinator.main import build_container, create_app
 
 TABLES = (
-    "scheduler_events, placement_history, task_events, execution_results, task_logs, tasks, "
-    "heartbeats, nodes"
+    "connect_invites, scheduler_events, placement_history, task_events, execution_results, "
+    "task_logs, tasks, heartbeats, nodes"
 )
 
 

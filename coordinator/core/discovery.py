@@ -6,7 +6,9 @@ from typing import Any
 from nexora_coordinator.core.logger import get_logger
 
 DISCOVERY_PORT = 8478
+INVITE_PORT = 8479
 DISCOVERY_MAGIC = b"NEXORA_DISCOVER_V1"
+INVITE_MAGIC = b"NEXORA_INVITE_V1"
 
 _log = get_logger(__name__)
 
@@ -43,9 +45,56 @@ class _DiscoveryProtocol(asyncio.DatagramProtocol):
             "version": self._version,
             "hostname": self._hostname,
             "http_port": self._http_port,
+            "invite_port": INVITE_PORT,
             "coordinator_url": f"http://{local_ip}:{self._http_port}",
         }
         self._transport.sendto(json.dumps(payload).encode("utf-8"), addr)
+
+
+def broadcast_invite(
+    *,
+    code: str,
+    http_port: int,
+    target_name: str | None,
+    target_ip: str | None,
+    message: str | None,
+    expires_at: str,
+    port: int = INVITE_PORT,
+) -> None:
+    """Best-effort UDP push so nearby listeners pop up the invite request immediately."""
+    hostname = socket.gethostname()
+    destinations: list[str] = ["255.255.255.255", "127.0.0.1"]
+    if target_ip:
+        destinations.insert(0, target_ip)
+    seen: set[str] = set()
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        for dest in destinations:
+            if dest in seen:
+                continue
+            seen.add(dest)
+            local_ip = _route_ip_for(dest) if dest != "255.255.255.255" else _route_ip_for("1.1.1.1")
+            payload: dict[str, Any] = {
+                "service": "nexora-coordinator",
+                "type": "connect_invite",
+                "code": code,
+                "server_hostname": hostname,
+                "coordinator_url": f"http://{local_ip}:{http_port}",
+                "target_name": target_name,
+                "target_ip": target_ip,
+                "message": message,
+                "expires_at": expires_at,
+            }
+            data = INVITE_MAGIC + b"\n" + json.dumps(payload).encode("utf-8")
+            try:
+                sock.sendto(data, (dest, port))
+            except OSError:
+                continue
+    except OSError as error:
+        _log.debug("invite.broadcast_skipped", reason=str(error))
+    finally:
+        sock.close()
 
 
 class DiscoveryResponder:

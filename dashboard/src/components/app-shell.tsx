@@ -38,6 +38,24 @@ function ConnectionIndicator() {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  if (pathname === "/join" || pathname.startsWith("/join/")) {
+    return (
+      <div className="flex min-h-screen flex-col bg-background">
+        <header className="flex h-14 items-center justify-between gap-4 border-b bg-card px-4 md:px-6">
+          <div className="flex items-center gap-2 font-semibold">
+            <Network aria-hidden="true" className="size-5 text-primary" />
+            Nexora · Join Cluster
+          </div>
+          <Link href="/dashboard" className="text-xs text-muted-foreground hover:text-foreground">
+            Operations console →
+          </Link>
+        </header>
+        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-3xl flex-1 space-y-6 p-4 md:p-8">
+          {children}
+        </main>
+      </div>
+    );
+  }
   return (
     <div className="flex min-h-screen">
       <a

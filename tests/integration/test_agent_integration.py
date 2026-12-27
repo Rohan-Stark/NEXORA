@@ -63,7 +63,7 @@ async def test_registration_creates_the_node_with_measured_hardware(
     assert node["arch"] == snapshot.system.arch
     assert node["gpu_present"] == snapshot.gpu.present
     assert node["docker_available"] == snapshot.docker.available
-    assert node["agent_version"] == "0.1.0.dev0"
+    assert node["agent_version"] == "0.7.0"
     assert await agent.stop() == 0
 
 

@@ -11,6 +11,7 @@ from nexora_coordinator.services.cluster_summary import ClusterSummaryService
 from nexora_coordinator.services.cluster_view import ClusterViewService
 from nexora_coordinator.services.health_service import HealthService
 from nexora_coordinator.services.heartbeat_service import HeartbeatService
+from nexora_coordinator.services.invite_service import InviteService
 from nexora_coordinator.services.liveness import LivenessSweeper
 from nexora_coordinator.services.log_service import LogService
 from nexora_coordinator.services.node_service import NodeService
@@ -37,3 +38,4 @@ class Container:
     sweeper: LivenessSweeper
     scheduler: SchedulerService
     cluster_summary: ClusterSummaryService
+    invites: InviteService

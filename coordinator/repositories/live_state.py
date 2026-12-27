@@ -46,7 +46,7 @@ local previous = redis.call('HMGET', KEYS[1], 'session_id', 'sequence', 'receipt
 if previous[1] == ARGV[1] and previous[2] then
     if #previous[2] > #ARGV[2] or (#previous[2] == #ARGV[2] and previous[2] >= ARGV[2]) then return 0 end
 elseif previous[3] and previous[3] > ARGV[3] then return 0 end
-redis.call('HSET', KEYS[1], unpack(ARGV, 5))
+for i = 5, #ARGV, 2 do redis.call('HSET', KEYS[1], ARGV[i], ARGV[i + 1]) end
 redis.call('EXPIRE', KEYS[1], ARGV[4])
 return 1
 """

@@ -477,6 +477,11 @@ async def test_logs_and_results_survive_a_coordinator_outage(tmp_path: Path) -> 
             return len(coordinator.requests_to(f"/tasks/{task_id}/result")) >= 7
 
         await agent.until(delivered, timeout=30, what="the result eventually delivered")
+        await agent.until(
+            lambda: agent.container.streamer.pending_count == 0,
+            timeout=15,
+            what="pending logs drained",
+        )
         assert ("stdout", "kept") in logged(coordinator, task_id)
         await agent.until(
             lambda: agent.container.reporter.pending_count == 0, what="the outbox empty"

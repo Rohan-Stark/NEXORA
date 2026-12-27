@@ -117,12 +117,15 @@ class ExplainabilityEngine:
         reasons.append(score.component("cpu").detail)
         reasons.append(score.component("ram").detail)
         reasons.append(score.component("health").detail)
+        active = selected.node.load.running_tasks
+        pending = selected.node.load.queue_depth
+        reasons.append(f"Active/pending tasks on node: {active} ({pending} awaiting start)")
         if selected.node.recent_failures:
             reasons.append(score.component("failures").detail)
         reasons.append(f"Placement score {score.total:.1f} ({policy.strategy.value} strategy)")
         others = sorted(
             (item for item in feasible if item is not selected and item.score is not None),
-            key=lambda item: -(item.score.total if item.score else 0.0),
+            key=lambda item: (-(item.score.total if item.score else 0.0), item.node.hostname),
         )
         if others and others[0].score is not None:
             reasons.append(

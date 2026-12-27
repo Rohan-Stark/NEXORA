@@ -20,6 +20,7 @@ async def root(request: Request, container: ContainerDep) -> Response:
         version = html.escape(report.version)
         status = html.escape(report.status)
         dashboard_url = f"http://{host}:3000/dashboard"
+        join_url = f"http://{host}:3000/join"
         body = f"""<!doctype html>
 <html lang="en">
 <head>
@@ -41,9 +42,10 @@ async def root(request: Request, container: ContainerDep) -> Response:
 <body>
   <div class="card">
     <h1>Nexora Coordinator <span class="badge">{status} · v{version}</span></h1>
-    <p>Control plane API for the Nexora distributed compute fabric. Use the Operations Console to view nodes, connect nearby devices, submit tasks, and inspect placement decisions.</p>
+    <p>Control plane API for the Nexora distributed compute fabric. Use the Operations Console to manage nodes, send connect invites, submit tasks, and inspect placement decisions.</p>
     <div class="links">
       <a class="primary" href="{dashboard_url}">Open Operations Console (:3000)</a>
+      <a class="secondary" href="{join_url}">Join this Cluster (/join)</a>
       <a class="secondary" href="/docs">API Docs (/docs)</a>
       <a class="secondary" href="/health">Health (/health)</a>
     </div>

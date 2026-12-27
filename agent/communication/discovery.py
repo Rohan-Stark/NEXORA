@@ -10,8 +10,10 @@ import httpx
 import psutil
 
 DISCOVERY_PORT = 8478
+INVITE_PORT = 8479
 DEFAULT_HTTP_PORT = 8000
 DISCOVERY_MAGIC = b"NEXORA_DISCOVER_V1"
+INVITE_MAGIC = b"NEXORA_INVITE_V1"
 _MAX_DATAGRAM_BYTES = 4096
 
 
@@ -161,6 +163,28 @@ def discover_coordinators(
     if not found and scan_http and http_port > 0:
         found = _http_subnet_discover(http_port=http_port, timeout=timeout)
     return list(found.values())
+
+
+def parse_invite_datagram(raw: bytes) -> dict[str, Any] | None:
+    """Parse a UDP invite push sent by a Nexora coordinator."""
+    prefix = INVITE_MAGIC + b"\n"
+    if not raw.startswith(prefix):
+        return None
+    try:
+        data: Any = json.loads(raw[len(prefix) :].decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    if (
+        not isinstance(data, dict)
+        or data.get("service") != "nexora-coordinator"
+        or data.get("type") != "connect_invite"
+        or not isinstance(data.get("code"), str)
+        or not data["code"].strip()
+        or not isinstance(data.get("coordinator_url"), str)
+        or not data["coordinator_url"].startswith(("http://", "https://"))
+    ):
+        return None
+    return data
 
 
 def _parse_reply(raw: bytes, source_ip: str) -> DiscoveredCoordinator | None:

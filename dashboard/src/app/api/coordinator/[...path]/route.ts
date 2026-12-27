@@ -13,8 +13,8 @@ async function handle(request: Request, context: Context): Promise<Response> {
       headers: json,
     });
   }
-  if (request.method === "POST") {
-    const refusal = checkStateChangingRequest(request);
+  if (request.method === "POST" || request.method === "DELETE") {
+    const refusal = checkStateChangingRequest(request, { requireJson: request.method === "POST" });
     if (refusal) return new Response(errorBody(refusal.code, refusal.message), { status: refusal.status, headers: json });
   }
   const config = readProxyConfig();
@@ -29,3 +29,4 @@ async function handle(request: Request, context: Context): Promise<Response> {
 
 export const GET = handle;
 export const POST = handle;
+export const DELETE = handle;

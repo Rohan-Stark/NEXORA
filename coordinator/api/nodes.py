@@ -43,7 +43,9 @@ async def register_node(
     principal: JoinPrincipal,
     container: ContainerDep,
 ) -> NodeRegisterResponse:
-    result = await container.nodes.register(body, principal.scope)
+    result = await container.nodes.register(
+        body, principal.scope, invite_id=principal.invite_id
+    )
     view = await container.cluster.view_of(result.node, with_active_ids=True)
     settings = container.settings
     response.status_code = 201 if result.created else 200

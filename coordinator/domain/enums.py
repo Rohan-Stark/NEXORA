@@ -111,3 +111,11 @@ class SchedulerEventType(StrEnum):
     PLACEMENT_FAILED = "placement_failed"
     FAILOVER_TRIGGERED = "failover_triggered"
     TASK_REASSIGNED = "task_reassigned"
+
+
+class InviteStatus(StrEnum):
+    PENDING = "pending"
+    ACCEPTED = "accepted"
+    DECLINED = "declined"
+    REVOKED = "revoked"
+    EXPIRED = "expired"

@@ -51,15 +51,22 @@ function reachableAddresses(): Array<{ name: string; address: string }> {
 export async function GET(): Promise<Response> {
   const fileEnv = readRootEnv();
   const port = Number(process.env.NEXORA_HTTP_PORT || fileEnv.NEXORA_HTTP_PORT || 8000);
-  const joinToken =
-    process.env.NEXORA_AUTH_JOIN_TOKEN?.trim() ||
-    fileEnv.NEXORA_AUTH_JOIN_TOKEN?.trim() ||
-    null;
+  const dashboardPort = Number(process.env.PORT || 3000);
+  // Never expose the master join token on an unauthenticated LAN-accessible endpoint by default.
+  // Operators can opt in explicitly on trusted local setups via NEXORA_ALLOW_CONNECT_INFO_TOKEN=true.
+  const exposeJoinToken = process.env.NEXORA_ALLOW_CONNECT_INFO_TOKEN === "true";
+  const joinToken = exposeJoinToken
+    ? process.env.NEXORA_AUTH_JOIN_TOKEN?.trim() || fileEnv.NEXORA_AUTH_JOIN_TOKEN?.trim() || null
+    : null;
 
   const addresses = reachableAddresses();
   const urls = addresses.map((item) => ({
     name: item.name,
     url: `http://${item.address}:${port}`,
+  }));
+  const joinPortalUrls = addresses.map((item) => ({
+    name: item.name,
+    url: `http://${item.address}:${dashboardPort}/join`,
   }));
 
   return Response.json(
@@ -67,7 +74,9 @@ export async function GET(): Promise<Response> {
       hostname: os.hostname(),
       httpPort: port,
       discoveryPort: 8478,
+      invitePort: 8479,
       urls,
+      joinPortalUrls,
       joinToken,
     },
     { headers: { "cache-control": "no-store" } },

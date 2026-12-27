@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { checkStateChangingRequest, errorBody, forward, isAllowed, readProxyConfig, targetUrl } from "@/lib/proxy";
+import { checkStateChangingRequest, errorBody, forward, isAllowed, isPublicInvitePath, readProxyConfig, targetUrl } from "@/lib/proxy";
 
 const config = { baseUrl: "http://coordinator:8000/", token: "dmo_secret" };
 
@@ -12,8 +12,12 @@ describe("isAllowed", () => {
     ["GET", ["nodes", "abc"]],
     ["GET", ["tasks", "abc", "logs"]],
     ["GET", ["scheduler", "history"]],
+    ["GET", ["invites"]],
+    ["GET", ["invites", "devices"]],
     ["POST", ["tasks"]],
     ["POST", ["scheduler", "evaluate"]],
+    ["POST", ["invites"]],
+    ["DELETE", ["invites", "abc"]],
   ])("allows %s /%s", (method, segments) => {
     expect(isAllowed(method, segments)).toBe(true);
   });
@@ -26,6 +30,9 @@ describe("isAllowed", () => {
     ["POST", ["tasks", "abc", "started"]],
     ["POST", ["tasks", "abc", "result"]],
     ["POST", ["tasks", "abc", "logs"]],
+    ["POST", ["invites", "presence"]],
+    ["GET", ["invites", "pending"]],
+    ["POST", ["invites", "NXR-1234", "respond"]],
     ["GET", ["openapi.json"]],
     ["GET", ["docs"]],
     ["GET", []],
@@ -141,5 +148,37 @@ describe("checkStateChangingRequest", () => {
   it("refuses a foreign or unparsable Origin", () => {
     expect(checkStateChangingRequest(post({ "content-type": "application/json", host: "dash.local", origin: "https://evil.example" }))?.status).toBe(403);
     expect(checkStateChangingRequest(post({ "content-type": "application/json", host: "dash.local", origin: "null" }))?.status).toBe(403);
+  });
+
+  it("allows bodyless DELETE when requireJson is false, still enforcing same-origin", () => {
+    const del = (headers: Record<string, string>) => new Request("http://dash.local/api/coordinator/invites/1", { method: "DELETE", headers });
+    expect(checkStateChangingRequest(del({}), { requireJson: false })).toBeNull();
+    expect(checkStateChangingRequest(del({ "sec-fetch-site": "same-origin" }), { requireJson: false })).toBeNull();
+    expect(checkStateChangingRequest(del({ "sec-fetch-site": "cross-site" }), { requireJson: false })?.status).toBe(403);
+    expect(checkStateChangingRequest(del({ host: "dash.local", origin: "https://evil.example" }), { requireJson: false })?.status).toBe(403);
+  });
+});
+
+describe("isPublicInvitePath", () => {
+  it.each([
+    ["POST", ["presence"]],
+    ["GET", ["pending"]],
+    ["POST", ["NXR-1234", "respond"]],
+  ])("allows %s /invites/%s", (method, segments) => {
+    expect(isPublicInvitePath(method, segments)).toBe(true);
+  });
+
+  it.each([
+    ["GET", ["presence"]],
+    ["POST", ["pending"]],
+    ["GET", ["NXR-1234", "respond"]],
+    ["GET", []],
+    ["GET", ["devices"]],
+    ["POST", []],
+    ["DELETE", ["id-1"]],
+    ["POST", ["..", "respond"]],
+    ["GET", [""]],
+  ])("refuses %s /invites/%s", (method, segments) => {
+    expect(isPublicInvitePath(method, segments)).toBe(false);
   });
 });

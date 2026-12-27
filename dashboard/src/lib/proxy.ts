@@ -4,17 +4,37 @@
  * agent-facing (register, heartbeat, started, result, log ingestion) is refused.
  */
 
-const READABLE_ROOTS = new Set(["health", "nodes", "tasks", "scheduler", "cluster"]);
+const READABLE_ROOTS = new Set(["health", "nodes", "tasks", "scheduler", "cluster", "invites"]);
 const AGENT_ONLY_GET = new Set(["register", "heartbeat"]);
 
 export function isAllowed(method: string, segments: string[]): boolean {
   const [root, ...rest] = segments;
   if (!root || !READABLE_ROOTS.has(root)) return false;
   if (segments.some((segment) => segment === "" || segment === "." || segment === "..")) return false;
-  if (method === "GET") return !(root === "nodes" && rest.length === 1 && AGENT_ONLY_GET.has(rest[0] ?? ""));
-  if (method === "POST") {
-    return (root === "tasks" && rest.length === 0) || (root === "scheduler" && rest.length === 1 && rest[0] === "evaluate");
+  if (method === "GET") {
+    if (root === "invites") {
+      return rest.length === 0 || (rest.length === 1 && rest[0] === "devices");
+    }
+    return !(root === "nodes" && rest.length === 1 && AGENT_ONLY_GET.has(rest[0] ?? ""));
   }
+  if (method === "POST") {
+    return (
+      (root === "tasks" && rest.length === 0) ||
+      (root === "scheduler" && rest.length === 1 && rest[0] === "evaluate") ||
+      (root === "invites" && rest.length === 0)
+    );
+  }
+  if (method === "DELETE") {
+    return root === "invites" && rest.length === 1;
+  }
+  return false;
+}
+
+export function isPublicInvitePath(method: string, segments: string[]): boolean {
+  if (segments.some((s) => s === "" || s === "." || s === "..")) return false;
+  if (method === "POST" && segments.length === 1 && segments[0] === "presence") return true;
+  if (method === "GET" && segments.length === 1 && segments[0] === "pending") return true;
+  if (method === "POST" && segments.length === 2 && segments[1] === "respond") return true;
   return false;
 }
 
@@ -45,10 +65,16 @@ export function errorBody(code: string, message: string): string {
  * it. A state-changing request must be JSON (which forces a CORS preflight the dashboard never answers) and must not
  * be marked cross-site by the browser or carry a foreign Origin.
  */
-export function checkStateChangingRequest(request: Request): { status: number; code: string; message: string } | null {
-  const contentType = request.headers.get("content-type") ?? "";
-  if (!/^application\/json\s*(;|$)/i.test(contentType)) {
-    return { status: 415, code: "UNSUPPORTED_MEDIA_TYPE", message: "Requests with a body must be application/json." };
+export function checkStateChangingRequest(
+  request: Request,
+  options: { requireJson?: boolean } = {},
+): { status: number; code: string; message: string } | null {
+  const { requireJson = true } = options;
+  if (requireJson) {
+    const contentType = request.headers.get("content-type") ?? "";
+    if (!/^application\/json\s*(;|$)/i.test(contentType)) {
+      return { status: 415, code: "UNSUPPORTED_MEDIA_TYPE", message: "Requests with a body must be application/json." };
+    }
   }
   const site = request.headers.get("sec-fetch-site");
   if (site !== null && site !== "same-origin" && site !== "none") {

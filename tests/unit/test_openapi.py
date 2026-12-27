@@ -36,10 +36,23 @@ def test_openapi_contract_without_application_startup() -> None:
         ("GET", "/scheduler/metrics"),
         ("GET", "/scheduler/status"),
         ("GET", "/cluster/summary"),
+        ("POST", "/invites"),
+        ("GET", "/invites"),
+        ("DELETE", "/invites/{id}"),
+        ("GET", "/invites/devices"),
+        ("POST", "/invites/presence"),
+        ("GET", "/invites/pending"),
+        ("POST", "/invites/{code}/respond"),
+    }
+    public_operations = {
+        ("GET", "/health"),
+        ("POST", "/invites/presence"),
+        ("GET", "/invites/pending"),
+        ("POST", "/invites/{code}/respond"),
     }
     assert schema["info"]["version"] == settings.api_version
     for key, operation in operations.items():
-        assert bool(operation.get("security")) == (key != ("GET", "/health"))
+        assert bool(operation.get("security")) == (key not in public_operations)
 
 
 async def test_live_auth_and_validation_need_no_backing_services() -> None:

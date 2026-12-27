@@ -10,6 +10,7 @@ from nexora_coordinator.events.types import DomainEvent
 from nexora_coordinator.repositories.cluster_stats import ClusterStatsRepository
 from nexora_coordinator.repositories.execution_result import ExecutionResultRepository
 from nexora_coordinator.repositories.heartbeat import HeartbeatRepository
+from nexora_coordinator.repositories.invite import InviteRepository
 from nexora_coordinator.repositories.node import NodeRepository
 from nexora_coordinator.repositories.placement_history import PlacementHistoryRepository
 from nexora_coordinator.repositories.scheduler_event import SchedulerEventRepository
@@ -34,6 +35,7 @@ class UnitOfWork:
     placement_history: PlacementHistoryRepository
     scheduler_events: SchedulerEventRepository
     cluster_stats: ClusterStatsRepository
+    invites: InviteRepository
 
     def __init__(self, session_factory: SessionFactory, publisher: EventPublisher) -> None:
         self._session_factory = session_factory
@@ -51,6 +53,7 @@ class UnitOfWork:
         self.placement_history = PlacementHistoryRepository(self.session)
         self.scheduler_events = SchedulerEventRepository(self.session)
         self.cluster_stats = ClusterStatsRepository(self.session)
+        self.invites = InviteRepository(self.session)
         return self
 
     async def __aexit__(

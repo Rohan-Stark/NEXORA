@@ -105,17 +105,26 @@ def spawn(
     name: str, command: list[str], env: dict[str, str], cwd: Path = ROOT
 ) -> subprocess.Popen[bytes]:
     STATE.mkdir(exist_ok=True)
-    out = (STATE / f"{name}.log").open("wb")
     flags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-    return subprocess.Popen(
-        command, cwd=cwd, env=env, stdout=out, stderr=subprocess.STDOUT, creationflags=flags
-    )
+    with (STATE / f"{name}.log").open("wb") as out:
+        return subprocess.Popen(
+            command, cwd=cwd, env=env, stdout=out, stderr=subprocess.STDOUT, creationflags=flags
+        )
 
 
-async def wait_http(url: str, what: str, timeout: float = 90.0) -> None:
+async def wait_http(
+    url: str,
+    what: str,
+    timeout: float = 90.0,
+    process: subprocess.Popen[bytes] | None = None,
+) -> None:
     deadline = time.monotonic() + timeout
     async with httpx.AsyncClient() as client:
         while time.monotonic() < deadline:
+            if process is not None and process.poll() is not None:
+                sys.exit(
+                    f"{what} exited with code {process.returncode} before becoming ready; see {STATE}"
+                )
             try:
                 if (await client.get(url, timeout=3)).status_code < 500:
                     return
@@ -298,19 +307,24 @@ async def main() -> None:
     await check_services(env)
 
     log("applying database migrations")
-    subprocess.run(
+    migration = subprocess.run(
         [sys.executable, "-m", "alembic", "upgrade", "head"],
         cwd=ROOT / "coordinator",
         env=env,
-        check=True,
+        check=False,
         capture_output=True,
+        text=True,
     )
+    if migration.returncode != 0:
+        detail = (migration.stderr or migration.stdout).strip()
+        sys.exit(f"database migration failed (exit {migration.returncode}): {detail}")
 
     children: list[subprocess.Popen[bytes]] = []
     coordinator_url = f"http://127.0.0.1:{args.port}"
     try:
-        children.append(spawn("coordinator", [sys.executable, "-m", "nexora_coordinator"], env))
-        await wait_http(f"{coordinator_url}/health", "the coordinator")
+        coordinator_proc = spawn("coordinator", [sys.executable, "-m", "nexora_coordinator"], env)
+        children.append(coordinator_proc)
+        await wait_http(f"{coordinator_url}/health", "the coordinator", process=coordinator_proc)
         log(f"coordinator ready at {coordinator_url} (logs: {STATE / 'coordinator.log'})")
 
         for index in range(args.agents):
@@ -355,16 +369,18 @@ async def main() -> None:
                 }
                 next_bin = str(dashboard / "node_modules" / "next" / "dist" / "bin" / "next")
                 mode = "start" if (dashboard / ".next" / "BUILD_ID").exists() else "dev"
-                children.append(
-                    spawn(
-                        "dashboard",
-                        [node, next_bin, mode, "-p", str(args.dashboard_port), "-H", args.dashboard_host],
-                        dash_env,
-                        dashboard,
-                    )
+                dashboard_proc = spawn(
+                    "dashboard",
+                    [node, next_bin, mode, "-p", str(args.dashboard_port), "-H", args.dashboard_host],
+                    dash_env,
+                    dashboard,
                 )
+                children.append(dashboard_proc)
                 await wait_http(
-                    f"http://127.0.0.1:{args.dashboard_port}/dashboard", "the dashboard", 180
+                    f"http://127.0.0.1:{args.dashboard_port}/dashboard",
+                    "the dashboard",
+                    180,
+                    process=dashboard_proc,
                 )
                 log(f"dashboard ready at http://127.0.0.1:{args.dashboard_port}  (next {mode})")
 

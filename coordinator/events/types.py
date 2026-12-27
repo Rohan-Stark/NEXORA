@@ -100,3 +100,34 @@ class TaskReassigned(DomainEvent):
     node_id: UUID
     attempt: int
     previous_node_ids: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class InviteCreated(DomainEvent):
+    name: ClassVar[str] = "invite.created"
+    invite_id: UUID
+    code: str
+    target_name: str | None = None
+    target_ip: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class InviteAccepted(DomainEvent):
+    name: ClassVar[str] = "invite.accepted"
+    invite_id: UUID
+    code: str
+    hostname: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class InviteDeclined(DomainEvent):
+    name: ClassVar[str] = "invite.declined"
+    invite_id: UUID
+    code: str
+
+
+@dataclass(frozen=True, slots=True)
+class InviteRevoked(DomainEvent):
+    name: ClassVar[str] = "invite.revoked"
+    invite_id: UUID
+    code: str

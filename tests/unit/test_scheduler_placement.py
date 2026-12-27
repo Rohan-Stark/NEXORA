@@ -1,20 +1,30 @@
 import json
 from dataclasses import replace
+from datetime import UTC, datetime
+from decimal import Decimal
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+from uuid import uuid4
 
 import pytest
-from scheduler_support import POLICY, request, snapshot
+from scheduler_support import EPOCH, POLICY, request, snapshot
 
-from nexora_coordinator.domain.enums import NodeStatus, OsType
+from nexora_coordinator.core.clock import Clock
+from nexora_coordinator.domain.enums import NodeStatus, OsType, TaskStatus
+from nexora_coordinator.domain.readmodels import AllocationData
 from nexora_coordinator.services.scheduler.enums import PlacementStrategy, RejectionCode
 from nexora_coordinator.services.scheduler.explainability_engine import (
     ExplainabilityEngine,
     summarize,
 )
+from nexora_coordinator.services.scheduler.metrics import SchedulerMetrics
 from nexora_coordinator.services.scheduler.models import (
     MAX_EXPLAINED_CANDIDATES,
     ScoreWeights,
+    TaskRequirement,
 )
 from nexora_coordinator.services.scheduler.placement_engine import DefaultPlacementEngine
+from nexora_coordinator.services.scheduler.scheduler_service import SchedulerService
 from nexora_coordinator.services.scheduler.scoring_engine import ScoringEngine
 from nexora_coordinator.services.scheduler.selectors import HighestScoreSelector
 
@@ -151,17 +161,25 @@ def test_ties_prefer_the_node_with_fewer_running_tasks() -> None:
     a = snapshot("a", active=2)
     b = snapshot("b", active=0)
     # identical measured load and reservations so scores tie; only active task counts differ
-    result = evaluate([a, b])
-    assert result.evaluations[0].score is not None
-    assert result.selected is not None
+    forward = evaluate([a, b])
+    backward = evaluate([b, a])
+    assert forward.evaluations[0].score is not None
+    assert forward.evaluations[0].score == forward.evaluations[1].score
+    assert forward.selected is not None and forward.selected.node.hostname == "b"
+    assert backward.selected is not None and backward.selected.node.hostname == "b"
 
 
-def test_the_winner_is_independent_of_input_order() -> None:
-    nodes = [snapshot(f"n{i}", cpu_usage=10.0 + i, registered_offset=i) for i in range(6)]
-    forward = evaluate(nodes).selected
-    backward = evaluate(list(reversed(nodes))).selected
-    assert forward is not None and backward is not None
-    assert forward.node.node_id == backward.node.node_id
+def test_ties_prefer_lower_measured_cpu_with_unknown_last() -> None:
+    # reserved_cpu=4 on 8 cores gives 55.6% reserved > 50% measured, so CPU scores tie
+    unknown = snapshot("unknown", reserved_cpu=4, cpu_usage=None, active=1)
+    higher = snapshot("higher", reserved_cpu=4, cpu_usage=40.0, active=1)
+    lower = snapshot("lower", reserved_cpu=4, cpu_usage=10.0, active=1)
+    result = evaluate([unknown, higher, lower])
+    scores = {item.node.hostname: item.score.total for item in result.evaluations if item.score}
+    assert scores["unknown"] == scores["higher"] == scores["lower"]
+    assert result.selected is not None and result.selected.node.hostname == "lower"
+    no_lower = evaluate([unknown, higher])
+    assert no_lower.selected is not None and no_lower.selected.node.hostname == "higher"
 
 
 def test_identical_nodes_resolve_deterministically_by_registration_then_id() -> None:
@@ -169,6 +187,25 @@ def test_identical_nodes_resolve_deterministically_by_registration_then_id() -> 
     late = snapshot("late", registered_offset=10)
     assert evaluate([late, early]).selected.node.hostname == "early"  # type: ignore[union-attr]
     assert evaluate([early, late]).selected.node.hostname == "early"  # type: ignore[union-attr]
+
+    # Same score, active count, CPU usage, and registration timestamp -> smallest node_id wins
+    first = snapshot("alpha", registered_offset=0)
+    second = snapshot("beta", registered_offset=0)
+    expected = min(first, second, key=lambda item: str(item.node_id))
+    assert evaluate([first, second]).selected.node.node_id == expected.node_id  # type: ignore[union-attr]
+    assert evaluate([second, first]).selected.node.node_id == expected.node_id  # type: ignore[union-attr]
+
+
+def test_runner_up_is_deterministic_when_multiple_feasible_nodes_tie() -> None:
+    winner = snapshot("winner", active=0)
+    tie_b = snapshot("node-b", active=1)
+    tie_a = snapshot("node-a", active=1)
+    forward = evaluate([winner, tie_b, tie_a]).explanation
+    backward = evaluate([tie_a, tie_b, winner]).explanation
+    forward_runner_up = next(r for r in forward.reasons if "runner-up" in r)
+    backward_runner_up = next(r for r in backward.reasons if "runner-up" in r)
+    assert forward_runner_up == backward_runner_up
+    assert "node-a" in forward_runner_up
 
 
 # -- placement scenarios -----------------------------------------------------------------
@@ -258,9 +295,168 @@ def test_the_explanation_states_gpu_cpu_ram_and_health_reasons() -> None:
     assert explanation.feasible == 1 and explanation.evaluated == 2
 
 
+def test_the_explanation_includes_active_and_pending_task_counts() -> None:
+    node = snapshot("worker-1", active=3, queue_depth=1)
+    explanation = evaluate([node]).explanation
+    assert "Active/pending tasks on node: 3 (1 awaiting start)" in explanation.reasons
+    assert "Active/pending tasks on node: 3 (1 awaiting start)" in explanation.render()
+
+
 def test_a_runner_up_is_named_when_several_nodes_are_feasible() -> None:
     explanation = evaluate([snapshot("a", cpu_usage=5), snapshot("b", cpu_usage=50)]).explanation
     assert any("runner-up" in reason for reason in explanation.reasons)
+
+
+def test_the_winner_is_independent_of_input_order() -> None:
+    nodes = [snapshot(f"n{i}", cpu_usage=10.0 + i, registered_offset=i) for i in range(6)]
+    forward = evaluate(nodes).selected
+    backward = evaluate(list(reversed(nodes))).selected
+    assert forward is not None and backward is not None
+    assert forward.node.node_id == backward.node.node_id
+
+
+# -- dry-run parity ----------------------------------------------------------------------
+
+
+class _FixedClock(Clock):
+    def __init__(self, now: datetime) -> None:
+        self._now = now
+
+    def now(self) -> datetime:
+        return self._now
+
+
+class _FakeUoW:
+    def __init__(self) -> None:
+        self.scheduler_events = SimpleNamespace(
+            failure_counts=AsyncMock(return_value={}),
+            failed_nodes_for_tasks=AsyncMock(return_value={}),
+        )
+
+    async def __aenter__(self) -> "_FakeUoW":
+        return self
+
+    async def __aexit__(self, *args: object) -> None:
+        return None
+
+
+async def test_evaluate_candidates_matches_schedule_task_without_side_effects() -> None:
+    node_busy = SimpleNamespace(
+        id=uuid4(),
+        hostname="busy",
+        status=NodeStatus.ONLINE,
+        docker_available=True,
+        os_type=OsType.LINUX,
+        cpu_cores=8,
+        ram_total_mib=16_384,
+        gpu_present=False,
+        gpu_model=None,
+        last_seen_at=EPOCH,
+        registered_at=EPOCH,
+    )
+    node_light = SimpleNamespace(
+        id=uuid4(),
+        hostname="light",
+        status=NodeStatus.ONLINE,
+        docker_available=True,
+        os_type=OsType.LINUX,
+        cpu_cores=8,
+        ram_total_mib=16_384,
+        gpu_present=False,
+        gpu_model=None,
+        last_seen_at=EPOCH,
+        registered_at=EPOCH,
+    )
+    task = SimpleNamespace(
+        id=uuid4(),
+        name="build-api",
+        owner_scope="team:alpha",
+        status=TaskStatus.QUEUED,
+        attempt=0,
+        req_cpu_cores=Decimal("2"),
+        req_memory_mib=1024,
+        req_gpu=False,
+        req_gpu_model=None,
+        req_os_type=OsType.LINUX,
+        priority=10,
+        timeout_seconds=300,
+        placement=None,
+    )
+    metrics_by_node = {
+        node_busy.id: SimpleNamespace(
+            recorded_at=EPOCH,
+            cpu_usage_percent=75.0,
+            ram_usage_percent=60.0,
+            gpu_usage_percent=None,
+        ),
+        node_light.id: SimpleNamespace(
+            recorded_at=EPOCH,
+            cpu_usage_percent=10.0,
+            ram_usage_percent=20.0,
+            gpu_usage_percent=None,
+        ),
+    }
+    allocations = {
+        node_busy.id: AllocationData(Decimal("2"), 2048, False, 2),
+        node_light.id: AllocationData(Decimal("0"), 0, False, 0),
+    }
+    tasks = SimpleNamespace(
+        find=AsyncMock(return_value=task),
+        allocations_for_nodes=AsyncMock(return_value=allocations),
+        pending_start_counts=AsyncMock(return_value={node_busy.id: 1}),
+        assign=AsyncMock(),
+        record_unschedulable=AsyncMock(),
+    )
+    nodes = SimpleNamespace(nodes_in_scope=AsyncMock(return_value=[node_busy, node_light]))
+    heartbeats = SimpleNamespace(latest_metrics=AsyncMock(return_value=metrics_by_node))
+    settings = SimpleNamespace(
+        scheduler_strategy="spread",
+        scheduler_allocatable_fraction=0.9,
+        scheduler_overload_threshold_percent=95.0,
+        scheduler_weight_cpu=0.30,
+        scheduler_weight_ram=0.30,
+        scheduler_weight_gpu=0.25,
+        scheduler_weight_health=0.10,
+        scheduler_weight_failures=0.05,
+        scheduler_gpu_idle_penalty=60.0,
+        agent_heartbeat_interval_seconds=5,
+        failover_heartbeat_timeout_seconds=40,
+        scheduler_require_container_runtime=True,
+        failover_exclusion_seconds=300,
+        failover_failure_window_seconds=300,
+    )
+    service = SchedulerService(
+        uow_factory=_FakeUoW,  # type: ignore[arg-type]
+        tasks=tasks,  # type: ignore[arg-type]
+        nodes=nodes,  # type: ignore[arg-type]
+        heartbeats=heartbeats,  # type: ignore[arg-type]
+        failover=SimpleNamespace(),  # type: ignore[arg-type]
+        settings=settings,  # type: ignore[arg-type]
+        clock=_FixedClock(datetime(2026, 1, 1, 0, 0, 2, tzinfo=UTC)),
+        metrics=SchedulerMetrics(),
+    )
+
+    dry_run = await service.evaluate_candidates(
+        TaskRequirement.from_task(task),  # type: ignore[arg-type]
+        task.owner_scope,
+    )
+    tasks.assign.assert_not_awaited()
+    tasks.record_unschedulable.assert_not_awaited()
+
+    scheduled = await service.schedule_task(task.id)
+    tasks.assign.assert_awaited_once()
+
+    assert dry_run.decision.outcome == scheduled.decision.outcome == "placed"
+    assert dry_run.decision.node_id == scheduled.decision.node_id == node_light.id
+    assert dry_run.decision.score == scheduled.decision.score
+    assert dry_run.decision.strategy == scheduled.decision.strategy
+    assert dry_run.decision.summary == scheduled.decision.summary
+    assert [
+        (c.node_id, c.accepted, c.score, c.rejections) for c in dry_run.decision.candidates
+    ] == [
+        (c.node_id, c.accepted, c.score, c.rejections) for c in scheduled.decision.candidates
+    ]
+    assert dry_run.explanation.reasons == scheduled.explanation.reasons
 
 
 def test_the_explanation_json_is_serialisable_and_complete() -> None:
