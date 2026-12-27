@@ -13,6 +13,7 @@ from nexora_coordinator.middleware.error_handling import (
 )
 from nexora_coordinator.middleware.performance import PerformanceMiddleware
 from nexora_coordinator.middleware.request_id import RequestIdMiddleware
+from nexora_coordinator.middleware.security_headers import SecurityHeadersMiddleware
 
 
 def install_http_layer(
@@ -40,4 +41,5 @@ def install_http_layer(
     app.add_middleware(ErrorHandlingMiddleware)
     app.add_middleware(PerformanceMiddleware, slow_threshold_ms=slow_threshold_ms)
     app.add_middleware(AccessLogMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(RequestIdMiddleware, api_version=api_version)

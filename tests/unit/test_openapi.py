@@ -74,6 +74,10 @@ async def test_live_auth_and_validation_need_no_backing_services() -> None:
             assert "checks" not in live.json()
             assert live.headers["X-Correlation-Id"] == "offline-probe"
             assert float(live.headers["X-Process-Time-Ms"]) >= 0
+            assert live.headers["X-Content-Type-Options"] == "nosniff"
+            assert live.headers["X-Frame-Options"] == "DENY"
+            assert live.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
+            assert "camera=()" in live.headers["Permissions-Policy"]
             assert (await client.get("/nodes")).json()["error"]["code"] == "AUTHENTICATION_REQUIRED"
             bad = await client.post(
                 "/tasks",
