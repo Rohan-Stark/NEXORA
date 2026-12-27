@@ -1,0 +1,104 @@
+name: ci-build-artifacts
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-coordinator:
+    name: build coordinator package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install build frontend
+        run: python -m pip install --upgrade build
+      - name: Build coordinator wheel and sdist
+        run: python -m build coordinator --outdir dist/coordinator
+      - name: Upload coordinator artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-coordinator-dist
+          path: dist/coordinator/*
+          if-no-files-found: error
+          retention-days: 14
+
+  build-agent:
+    name: build agent package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install build frontend
+        run: python -m pip install --upgrade build
+      - name: Build agent wheel and sdist
+        run: python -m build agent --outdir dist/agent
+      - name: Upload agent artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-agent-dist
+          path: dist/agent/*
+          if-no-files-found: error
+          retention-days: 14
+
+  build-dashboard:
+    name: build dashboard
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: dashboard
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Upload dashboard build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-dashboard-build
+          include-hidden-files: true
+          path: |
+            dashboard/.next
+            !dashboard/.next/cache
+            dashboard/package.json
+            dashboard/package-lock.json
+            dashboard/next.config.mjs
+            dashboard/public
+          if-no-files-found: error
+          retention-days: 14
+
+  build-docs:
+    name: build documentation site
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: infra/requirements/docs.txt
+      - run: pip install -r infra/requirements/docs.txt
+      - run: mkdocs build --strict
+      - name: Upload documentation site
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-docs-site
+          path: site/
+          if-no-files-found: error
+          retention-days: 14

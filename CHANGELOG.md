@@ -4,9 +4,34 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
 Versioning: lockstep SemVer (DM-0006). Every merged change updates this file in the same pull request,
 under Added, Changed, Removed or Fixed. Write "None." where a section has no entries for a release.
 
-## [Unreleased]
+## [0.7.0] - 2026-12-27
 
 ### Added
+
+- Connect Invite system for trusted private-network onboarding:
+  - Migration `0005_connect_invites.py` adds the `connect_invites` table with status tracking (`pending`,
+    `accepted`, `declined`, `revoked`, `expired`) and single-use hashed claim tokens.
+  - Coordinator invite API (`POST /invites`, `GET /invites`, `DELETE /invites/{id}`, `GET /invites/devices`,
+    `POST /invites/presence`, `GET /invites/pending`, `POST /invites/{code}/respond`) broadcasts LAN invite
+    notifications and issues single-use `dmi_` registration tickets without exposing the master join token.
+  - Dashboard `/join` portal (`dashboard/src/app/join/page.tsx`, `dashboard/src/views/join-view.tsx`) and
+    same-origin `/api/join/[...path]` proxy route so nearby devices can view and accept invites from a browser.
+  - Improved LAN discovery (subnet broadcast and fast HTTP fallback), auto-detection of `.venv` Python in
+    `scripts/join_nearby.py`, and unit tests in `tests/unit/test_invites.py`.
+- CI/CD workflows, container packaging, and dependency automation:
+  - `.github/workflows/ci-build-artifacts.yml`: builds and uploads downloadable workflow artifacts for
+    `nexora-coordinator` (wheel + sdist), `nexora-agent` (wheel + sdist), the dashboard production build, and
+    the static MkDocs site on pull requests and pushes to `main`.
+  - `.github/workflows/packages-and-containers.yml`: builds `nexora-coordinator` and `nexora-dashboard`
+    container images with Buildx GHA caching and OCI labels; pushes to GHCR on `main` and `v*.*.*` tags
+    (build-only on PRs).
+  - `.github/workflows/release.yml`: on `v*.*.*` tags, verifies Python and dashboard checks, builds wheels,
+    sdists, `nexora-docs-<tag>.tar.gz`, and `SHA256SUMS.txt`, generates release notes from `CHANGELOG.md` and
+    git commits, and publishes a GitHub Release.
+  - `.github/dependabot.yml`: weekly dependency updates for `pip` (`coordinator`, `agent`, `infra/requirements`),
+    `npm` (`dashboard`), `github-actions`, and `docker` (`coordinator`, `dashboard`).
+  - Hardened multi-stage `dashboard/Dockerfile` (Node 22 Alpine, non-root `nextjs` user, `/dashboard`
+    `HEALTHCHECK`, `next start -p 3000 -H 0.0.0.0`) and `dashboard/.dockerignore`.
 
 - Phase 7 hardening, validation and packaging (no new product features): whole-system end-to-end scenarios under
   `tests/e2e/` (node registration, heartbeat flow, scheduler flow, execution flow, failover flow, dashboard flow,
@@ -84,6 +109,8 @@ under Added, Changed, Removed or Fixed. Write "None." where a section has no ent
 
 ### Changed
 
+- `.github/workflows/foundation.yml` now also runs Mypy on `coordinator/migrations/versions/0005_connect_invites.py`
+  and Ruff on `scripts/join_nearby.py` alongside the existing coordinator, agent, dashboard, and Playwright checks.
 - The dashboard proxy now refuses cross-site and non-JSON state-changing requests (`UNSUPPORTED_MEDIA_TYPE`,
   `CROSS_SITE_REQUEST`), closing security finding S-01 (DM-0052).
 - `last_seen_at` in node responses is now the later of the stored value and the newest live heartbeat, because
@@ -114,10 +141,10 @@ under Added, Changed, Removed or Fixed. Write "None." where a section has no ent
 
 None.
 
-##`tests/e2e/test_agent_e2e.py` stopped the agent with a blocking call that froze the in-process coordinator, which
-  could make the agent's last heartbeat time out on a slow machine; the stop now runs in a thread.
-- # Fixed
+### Fixed
 
+- `tests/e2e/test_agent_e2e.py` stopped the agent with a blocking call that froze the in-process coordinator, which
+  could make the agent's last heartbeat time out on a slow machine; the stop now runs in a thread.
 - The readiness check hard-coded schema revision `0002` and so reported the coordinator unready once migration
   `0003` was applied; it now uses a `SCHEMA_REVISION` constant that a unit test compares with the Alembic head.
 

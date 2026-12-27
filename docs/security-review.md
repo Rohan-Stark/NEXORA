@@ -2,7 +2,7 @@
 
 Scope: the Nexora coordinator, agent, Docker execution plane and dashboard as of Phase 7. Method: reading the code
 paths that handle secrets, input, process execution and network exposure; running the dashboard's
-[proxy tests](../dashboard/README.md) and the end-to-end suite; checking dependencies with `npm audit`. This is a
+proxy tests (`dashboard/tests/unit/proxy.test.ts`, see `dashboard/README.md`) and the end-to-end suite; checking dependencies with `npm audit`. This is a
 review by the project's author, not an independent penetration test: treat it as a checklist and a risk register,
 not as a certification.
 

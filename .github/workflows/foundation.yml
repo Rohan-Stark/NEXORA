@@ -57,6 +57,7 @@ jobs:
       - run: python -m pip install ./coordinator ./agent -r infra/requirements/dev.txt
       - run: python -m ruff check coordinator tests/unit tests/integration tests/support.py
       - run: python -m mypy --package nexora_coordinator
+      - run: python -m mypy coordinator/migrations/versions/0005_connect_invites.py
       - run: >-
           python -m pytest -m "unit or integration" --ignore-glob="**/test_agent_*.py"
           --cov=nexora_coordinator --cov-branch --cov-report=term:skip-covered --cov-fail-under=85
@@ -84,7 +85,7 @@ jobs:
             infra/requirements/dev.txt
       # The coordinator package is installed only for the contract tests (its schemas).
       - run: python -m pip install ./coordinator ./agent -r infra/requirements/dev.txt
-      - run: python -m ruff check agent tests/agent_support.py tests/live_coordinator.py tests/docker_fake.py tests/docker_support.py tests/unit/test_agent_*.py tests/integration/test_agent_*.py tests/e2e
+      - run: python -m ruff check agent scripts/join_nearby.py tests/agent_support.py tests/live_coordinator.py tests/docker_fake.py tests/docker_support.py tests/unit/test_agent_*.py tests/integration/test_agent_*.py tests/e2e
         if: matrix.os == 'ubuntu-latest'
       - run: python -m mypy --package nexora_agent
         if: matrix.os == 'ubuntu-latest'
