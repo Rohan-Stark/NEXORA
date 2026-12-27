@@ -22,7 +22,7 @@ _USER = re.compile(r"^[A-Za-z0-9_.-]+(:[A-Za-z0-9_.-]+)?$")
 
 @dataclass(frozen=True, slots=True)
 class ContainerPolicy:
-    """Node-wide container rules. Every default is the restrictive choice (docs/architecture/security-model.md)."""
+    """Node-wide container rules. Every default is the restrictive choice."""
 
     owner: str = "default"
     user: str | None = "65534:65534"

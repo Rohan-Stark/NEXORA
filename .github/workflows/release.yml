@@ -68,21 +68,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: infra/requirements/docs.txt
 
-      - name: Install build and docs dependencies
-        run: python -m pip install --upgrade build -r infra/requirements/docs.txt
+      - name: Install build frontend
+        run: python -m pip install --upgrade build
 
-      - name: Build Python packages, docs archive, and checksums
-        env:
-          TAG: ${{ github.ref_name }}
+      - name: Build Python packages and checksums
         run: |
           mkdir -p release-assets
           python -m build coordinator --outdir release-assets
           python -m build agent --outdir release-assets
-          mkdocs build --strict
-          tar -czf "release-assets/nexora-docs-${TAG}.tar.gz" -C site .
           (cd release-assets && sha256sum * > SHA256SUMS.txt)
 
       - name: Generate release notes
@@ -91,23 +85,11 @@ jobs:
         run: |
           python - <<'PY'
           import os
-          import re
           import subprocess
           from pathlib import Path
 
           tag = os.environ["TAG"]
-          version = tag.lstrip("v")
-
           notes_parts: list[str] = [f"## Nexora {tag}", ""]
-
-          changelog = Path("CHANGELOG.md")
-          if changelog.exists():
-              text = changelog.read_text(encoding="utf-8")
-              pattern = rf"(?ms)^## \[{re.escape(version)}\][^\n]*\n(.*?)(?=^## \[|\Z)"
-              match = re.search(pattern, text)
-              if match and match.group(1).strip():
-                  notes_parts.append(match.group(1).strip())
-                  notes_parts.append("")
 
           prev_tags = subprocess.run(
               ["git", "tag", "--sort=-creatordate"],
@@ -132,7 +114,6 @@ jobs:
                   "",
                   "- `nexora_coordinator-*.whl` / `.tar.gz`",
                   "- `nexora_agent-*.whl` / `.tar.gz`",
-                  f"- `nexora-docs-{tag}.tar.gz` (static MkDocs site)",
                   "- `SHA256SUMS.txt` (SHA-256 checksums for all assets)",
                   "",
               ]

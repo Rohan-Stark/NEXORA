@@ -27,7 +27,7 @@ def _require_env(name: str) -> str:
     if not value:
         pytest.fail(
             f"{name} is not set. Integration tests need real PostgreSQL and Redis "
-            "(docker compose up -d); see docs/testing/strategy.md.",
+            "(start them with `docker compose up -d`).",
             pytrace=False,
         )
     return value

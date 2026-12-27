@@ -85,7 +85,7 @@ async def test_scenario_1_agent_registers_heartbeats_and_goes_online(
     assert detail["latest_metrics"] is not None
     assert detail["os_type"] in ("windows", "linux", "macos")
 
-    assert agent_process.stop() == 0
+    assert await asyncio.to_thread(agent_process.stop) == 0
     events = [e["event"] for e in agent_process.log_events()]
     for expected in ("agent.starting", "registration.succeeded", "agent.started", "agent.stopped"):
         assert expected in events
@@ -213,7 +213,7 @@ async def test_scenario_3_coordinator_failure_is_retried_and_recovered(
     messages = [e["message"] for e in response.json()["entries"] if e["stream"] == "stdout"]
     assert messages == ["before outage", "after outage"]
 
-    assert agent_process.stop() == 0
+    assert await asyncio.to_thread(agent_process.stop) == 0
     events = [e["event"] for e in agent_process.log_events()]
     assert "heartbeat.failed" in events
     assert "state.transition" in events

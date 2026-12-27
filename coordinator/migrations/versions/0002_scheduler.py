@@ -3,7 +3,7 @@
 Revision ID: 0002
 Revises: 0001
 
-Index decisions (docs/architecture/database-design.md has the long form):
+Index decisions:
 
 - ix_placement_history_task: the explanation endpoint reads the newest decision of one task.
 - ix_placement_history_decided: the unfiltered history listing pages by (decided_at, id) descending.

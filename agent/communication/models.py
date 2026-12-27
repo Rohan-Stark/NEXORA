@@ -1,4 +1,4 @@
-"""Wire contract with the coordinator (docs/architecture/api-contracts.md), declared independently.
+"""Wire contract with the coordinator, declared independently.
 
 The agent never imports coordinator code (DM-0023); contract tests compare these models with the
 coordinator's own schemas.
